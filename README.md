@@ -41,3 +41,4 @@ We wish to create a go web app. We wish to have options for n by m grid size (ar
 ### Mock-ups
 
 ![](mockups/app.png)
+![](mockups/start_menu.png)
