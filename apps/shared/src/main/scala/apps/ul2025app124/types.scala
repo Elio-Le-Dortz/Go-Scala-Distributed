@@ -42,3 +42,7 @@ enum Event:
     case Move(coordinates: Coordinates, color: PlayerColor)
     case Pass
     case Resign
+
+case class State(
+  players: Vector[UserId]
+)
