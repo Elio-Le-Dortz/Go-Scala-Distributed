@@ -2,7 +2,7 @@ package apps.ul2025app124
 
 import cs214.webapp.UserId
 
-enum PhaseView:
+enum View:
     case Playing
 
 case class Playing(
