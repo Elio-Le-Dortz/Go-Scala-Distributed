@@ -37,3 +37,8 @@ enum GameMode:
 case class Stone(coodinates: Coordinates, owner: PlayerColor)
 
 case class Coordinates(x: Int, y: Int)
+
+enum Event:
+    case Move(Coordinates: Coordinates, color: PlayerColor)
+    case Pass
+    case resign
