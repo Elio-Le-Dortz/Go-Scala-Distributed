@@ -3,9 +3,9 @@ package apps.ul2025app124
 import cs214.webapp.UserId
 
 enum View:
-    case Playing
+    case Playing(state: PlayingView) 
 
-case class Playing(
+case class PlayingView(
     settings: GameSettings,
     viewingPlayer: Player,
     otherPlayer: Player,
@@ -46,7 +46,7 @@ enum Move:
     case NoMove // at beggining of game
 
 enum Event:
-    case Move
+    case Playing(move: Move)
 
 case class State(
   players: Vector[UserId]
