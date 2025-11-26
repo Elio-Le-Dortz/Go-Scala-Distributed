@@ -41,4 +41,4 @@ case class Coordinates(x: Int, y: Int)
 enum Event:
     case Move(coordinates: Coordinates, color: PlayerColor)
     case Pass
-    case resign
+    case Resign
