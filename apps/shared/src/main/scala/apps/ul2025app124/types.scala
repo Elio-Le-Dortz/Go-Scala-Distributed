@@ -11,6 +11,7 @@ case class Playing(
     otherPlayer: Player,
     playerThatMustPlay: PlayerColor,
     stones: Seq[Stone],
+    lastPlayedMove: Move,
     hiddenTerritory: Option[Seq[Coordinates]]
 )
 
@@ -38,10 +39,14 @@ case class Stone(coodinates: Coordinates, owner: PlayerColor)
 
 case class Coordinates(x: Int, y: Int)
 
-enum Event:
-    case Move(coordinates: Coordinates, color: PlayerColor)
+enum Move:
+    case PlayStone(stone: Stone)
     case Pass
     case Resign
+    case NoMove // at beggining of game
+
+enum Event:
+    case Move
 
 case class State(
   players: Vector[UserId]
