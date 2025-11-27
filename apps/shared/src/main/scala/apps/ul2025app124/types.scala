@@ -25,6 +25,11 @@ enum PlayerColor:
     case Black
     case White
 
+    override def toString(): String = 
+        this match
+            case Black => "Black"
+            case White => "White"
+
 case class GameSettings(
     width: Int,
     height: Int,
@@ -35,7 +40,7 @@ enum GameMode:
     case Normal
     case FogOfWar
 
-case class Stone(coodinates: Coordinates, owner: PlayerColor)
+case class Stone(coordinates: Coordinates, owner: PlayerColor)
 
 case class Coordinates(x: Int, y: Int)
 
