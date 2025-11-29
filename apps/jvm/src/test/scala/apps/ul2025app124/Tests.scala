@@ -1,3 +1,39 @@
 package apps.ul2025app124
+import cs214.webapp.utils.WebappSuite
+import Move.*
+import PlayerColor.*
+import GameMode.* 
+import PlayingView.*
+
+val stone1 = Stone(Coordinates(32, -4), Black)
+val stone2 = Stone(Coordinates(0, 12),White)
+val stone3 = Stone(Coordinates(13, 0), Black)
+val stone4 = Stone(Coordinates(1,1), White)
+val defaultSettings = GameSettings(9,9, Normal)
+val weirdSettings = GameSettings(2, 21, FogOfWar)
+val player1 = Player("BobWillTryToPlayGreat", 21, Black)
+val player2 = Player("AliceIsEnjoyingTheMoment", 10, White)
+val firstHidden = None
+val secondHidden = Some(Seq(Coordinates(3,3), Coordinates(4,8), Coordinates(9,1), Coordinates(22,10), Coordinates(0,1), Coordinates(9,7)))
+val someEvents = List(Pass, Resign, NoMove, PlayStone(stone1), PlayStone(stone2))
+val someViews = List(View.Playing(PlayingView(defaultSettings,
+ player1, 
+ player2, 
+ White,
+ Seq(stone1,stone2,stone3,stone4), 
+ PlayStone(stone3), 
+ firstHidden)), 
+ View.Playing(PlayingView(weirdSettings, player2, player1, Black, Seq(stone1,stone3,stone4), Resign, secondHidden)))
+
+class Tests extends WebappSuite[Event, State, View]:
+
+    val sm = Logic()
 
 
+    test("Event wire test"):
+        for event <- someEvents do
+            Event.Playing(event).testEventWire
+
+    test("View wire test"):
+        for view <- someViews do
+            view.testViewWire

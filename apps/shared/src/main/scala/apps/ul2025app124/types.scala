@@ -40,6 +40,12 @@ enum GameMode:
     case Normal
     case FogOfWar
 
+    override def toString(): String = 
+        this match
+            case Normal => "Normal"
+            case FogOfWar => "FogOfWar"
+        
+
 case class Stone(coordinates: Coordinates, owner: PlayerColor)
 
 case class Coordinates(x: Int, y: Int)
