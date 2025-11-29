@@ -37,10 +37,16 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                                 centerContent(
                                     hbox(
                                         centerPadding("0px", "10px", "0px", "10px")(
-                                        niceButton("Pass", () => ())
+                                        niceButton("Pass", () => {
+                                            dom.console.log(s"Clicked pass")
+                                            sendEvent(Event.Playing(Move.Pass))
+                                        })
                                         ),
                                         centerPadding("0px", "10px", "0px", "10px")(
-                                        niceButton("Resign", () => ())
+                                        niceButton("Resign", () => {
+                                            dom.console.log(s"Clicked resign")
+                                            sendEvent(Event.Playing(Move.Resign))
+                                        })
                                         )
                                     )
                                 )
@@ -63,11 +69,17 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
             for 
                 y <- 0 until height
                 x <- 0 until width
-            yield 
-                stack(
-                drawIntersection(x, y, width, height),
-                drawStone(stones, x, y),
-                drawLastMove(state.lastPlayedMove, x, y)
+            yield
+                div(
+                    onclick := { () => 
+                        dom.console.log(s"Clicked at ($x, $y)")
+                        sendEvent(Event.Playing(Move.PlayStone(Stone(Coordinates(x, y), state.playerThatMustPlay))))
+                    },
+                    stack(
+                        drawIntersection(x, y, width, height),
+                        drawStone(stones, x, y),
+                        drawLastMove(state.lastPlayedMove, x, y)
+                    )
                 )
             )
         )
@@ -163,7 +175,7 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
         """,
         onmouseover := "this.style.background='#e0e0e0'",
         onmouseout := "this.style.background='#f0f0f0'",
-        onclick := "", // nothing for now
+        onclick := onClick,
         text
     )
 
