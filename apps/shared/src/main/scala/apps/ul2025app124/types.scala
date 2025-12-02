@@ -34,7 +34,8 @@ enum PlayerColor:
 case class GameSettings(
     width: Int,
     height: Int,
-    gameMode: GameMode
+    gameMode: GameMode,
+    komi: Double,
 )
 
 enum GameMode:
@@ -59,26 +60,31 @@ enum Move:
     case Resign
     case NoMove // at beggining of game
 
+enum MarkingMove:
+    case markStone(stone: Stone)
+    case Agree
+    case Disagree
+
 enum Event:
     case Playing(move: Move)
     case FormComplete(
         penalty: Int,
         komi: Double,
         gameSettings : GameSettings,
-        player1Color: PlayerColor,
-        player2Color: PlayerColor
+        wantsToBeColor: PlayerColor,
     )
     case markingAliveOrDead(
-        stoneMarked: Option[Stone],
-        finished: Boolean,
-        disagrees: Boolean
+        move: MarkingMove
     )
     case playAgain
 
 case class State(
-  users: Vector[UserId],
-  player1 : Player,
-  player2 : Player,
+  users : Seq[UserId],
+  
+  players : Option[(Player, Player)],
+
+  settings : Option[GameSettings],
+  
   phase: GamePhase,
   board: BoardState
 )
@@ -88,17 +94,17 @@ enum GamePhase:
     
     case Playing(
         lastMove : Move,
-        settings : GameSettings,
+        
         
         turn: PlayerColor
     )
     case ChoosingAliveOrDead(
-        whoIsChoosing : Player,
-        disagreeCount : Int,
-        deadCurrent : Seq[Seq[Stone]],
-        deadBefore : Option[Seq[Seq[Stone]]]
+        coolDown : Boolean,
+        deadCurrent : Seq[Set[Stone]],
+        agreeingPlayers : Seq[UserId],
+        turnBeforeMarking : PlayerColor
     )
     case Endgame(
-        winner : Player,
+        winner : PlayerColor,
         points : Double,
     )
