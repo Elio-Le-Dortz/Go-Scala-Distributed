@@ -5,6 +5,7 @@ import cs214.webapp.UserId
 enum View:
     case Playing(state: PlayingView) 
 
+
 case class PlayingView(
     settings: GameSettings,
     viewingPlayer: Player,
@@ -48,6 +49,8 @@ enum GameMode:
 
 case class Stone(coordinates: Coordinates, owner: PlayerColor)
 
+type BoardState = Seq[Stone]
+
 case class Coordinates(x: Int, y: Int)
 
 enum Move:
@@ -58,7 +61,44 @@ enum Move:
 
 enum Event:
     case Playing(move: Move)
+    case FormComplete(
+        penalty: Int,
+        komi: Double,
+        gameSettings : GameSettings,
+        player1Color: PlayerColor,
+        player2Color: PlayerColor
+    )
+    case markingAliveOrDead(
+        stoneMarked: Option[Stone],
+        finished: Boolean,
+        disagrees: Boolean
+    )
+    case playAgain
 
 case class State(
-  players: Vector[UserId]
+  users: Vector[UserId],
+  player1 : Player,
+  player2 : Player,
+  phase: GamePhase,
+  board: BoardState
 )
+
+enum GamePhase:
+    case BeforeGameForm
+    
+    case Playing(
+        lastMove : Move,
+        settings : GameSettings,
+        
+        turn: PlayerColor
+    )
+    case ChoosingAliveOrDead(
+        whoIsChoosing : Player,
+        disagreeCount : Int,
+        deadCurrent : Seq[Seq[Stone]],
+        deadBefore : Option[Seq[Seq[Stone]]]
+    )
+    case Endgame(
+        winner : Player,
+        points : Double,
+    )
