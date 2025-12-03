@@ -5,12 +5,13 @@ import PlayerColor.*
 import GameMode.* 
 import PlayingView.*
 
+
 val stone1 = Stone(Coordinates(32, -4), Black)
 val stone2 = Stone(Coordinates(0, 12),White)
 val stone3 = Stone(Coordinates(13, 0), Black)
 val stone4 = Stone(Coordinates(1,1), White)
-val defaultSettings = GameSettings(9,9, Normal)
-val weirdSettings = GameSettings(2, 21, FogOfWar)
+val defaultSettings = GameSettings(9,9, Normal, 0)
+val weirdSettings = GameSettings(2, 21, FogOfWar, 14)
 val player1 = Player("BobWillTryToPlayGreat", 21, Black)
 val player2 = Player("AliceIsEnjoyingTheMoment", 10, White)
 val firstHidden = None
