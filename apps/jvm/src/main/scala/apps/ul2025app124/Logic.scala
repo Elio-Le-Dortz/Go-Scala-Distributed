@@ -11,7 +11,29 @@ import scala.util.Random
 
 
 def getChainFromStone(stoneMarked: Stone, board: BoardState): Set[Stone] = 
-  Set() // TODO implement chain finding logic
+  val stoneAtCoord = board.iterator.map(s => s.coordinates -> s).toMap
+  stoneAtCoord.get(stoneMarked.coordinates) match
+    case None => Set.empty
+    case Some(start) =>
+      val owner = start.owner
+      def bfs(frontier: List[Stone], seen: Set[Coordinates], acc: Set[Stone]): Set[Stone] =
+        frontier match
+          case Nil => acc
+          case current :: rest =>
+            if seen.contains(current.coordinates) then
+              bfs(rest, seen, acc)
+            else
+              val c = current.coordinates
+              val neighborsCoords = List(
+                Coordinates(c.x + 1, c.y),
+                Coordinates(c.x - 1, c.y),
+                Coordinates(c.x, c.y + 1),
+                Coordinates(c.x, c.y - 1)
+              )
+              val sameColorNeighbors = neighborsCoords.flatMap(stoneAtCoord.get).filter(_.owner == owner)
+              bfs(sameColorNeighbors ::: rest, seen + c, acc + current)
+              
+      bfs(List(start), Set.empty, Set.empty)
 
 
 def removeDeadCurrents(
@@ -275,7 +297,7 @@ class Logic extends server.StateMachine[Event, State, View]:
                       state.copy(
                         phase = GamePhase.Playing(
                           lastMove = Move.NoMove,
-                          turn = PlayerColor.Black // Or determine whose turn it was before marking
+                          turn = turnBeforeMarking // Or determine whose turn it was before marking
                         ),
                         board = state.board // Reset board to state before marking
                     )
