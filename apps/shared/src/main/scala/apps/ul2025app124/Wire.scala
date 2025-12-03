@@ -279,15 +279,13 @@ object Wire extends AppWire[Event, View]:
           val isCreator = obj("CreatingGame").bool
           CreatingGame(isCreator)
         else if obj.contains("SelectingDeadStonesView") then
+          
           val st = obj("SelectingDeadStonesView").obj
           val width = st("Width").num.toInt
           val height = st("Height").num.toInt
           val gameMode = decodeGameMode(st("GameMode").str)
           val komi = st("komi").num
           val settings = GameSettings(width, height, gameMode, komi)
-          val vp = decodePlayerSelecting(st)
-          val op = decodePlayerSelecting(st) // careful: both players are in same obj; but fields are named Id1/Id2 etc.
-          // proper extraction:
           val viewing = PlayerSelecting(st("Id1").str, st("capturedStones1").num.toInt, decodeColor(st("Color1").str), st("HasValidated1").bool)
           val other = PlayerSelecting(st("Id2").str, st("capturedStones2").num.toInt, decodeColor(st("Color2").str), st("HasValidated2").bool)
           val alive = decodeStones(st("AliveStones").arr)

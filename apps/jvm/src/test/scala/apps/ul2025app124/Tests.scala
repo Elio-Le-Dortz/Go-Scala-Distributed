@@ -23,14 +23,52 @@ val someEvents = List(Pass, Resign, NoMove, PlayStone(stone1), PlayStone(stone2)
 val otherEvents = List(Event.playAgain, markingAliveOrDead(MarkingMove.markStone(stone3)), 
 markingAliveOrDead(MarkingMove.Agree), markingAliveOrDead(MarkingMove.Disagree),
 FormComplete(21, 32.1, weirdSettings, Black))
-val someViews = List(View.Playing(PlayingView(defaultSettings,
- player1, 
- player2, 
- White,
- Seq(stone1,stone2,stone3,stone4), 
- PlayStone(stone3), 
- firstHidden)), 
- View.Playing(PlayingView(weirdSettings, player2, player1, Black, Seq(stone1,stone3,stone4), Resign, secondHidden)))
+
+val finishedView =
+    View.GameFinished(
+      finishedGameView(
+        weirdSettings,
+        PlayerScore("P1", 12, 30, 42, Black),
+        PlayerScore("P2", 14, 22, 36, White),
+        Seq(stone1, stone2, stone3),
+        Black
+      )
+    )
+val selectView1 =
+    View.SelectingDeadStones(
+      SelectingStonesView(
+        defaultSettings,
+        PlayerSelecting("U1", 3, Black, false),
+        PlayerSelecting("U2", 5, White, true),
+        Seq(stone1, stone2),
+        Seq(stone3)
+      )
+    )
+
+val selectView2 =
+    View.SelectingDeadStones(
+      SelectingStonesView(
+        weirdSettings,
+        PlayerSelecting("X", 0, White, true),
+        PlayerSelecting("Y", 2, Black, true),
+        Seq(stone4),
+        Seq()
+      )
+    )
+
+val someViews = List(finishedView,
+    View.CreatingGame(true),
+    View.CreatingGame(false),
+    selectView1,
+    //selectView2,
+    View.Playing(PlayingView(defaultSettings,
+    player1, 
+    player2, 
+    White,
+    Seq(stone1,stone2,stone3,stone4), 
+    PlayStone(stone3), 
+    firstHidden)), 
+    View.Playing(PlayingView(weirdSettings, player2, player1, Black, Seq(stone1,stone3,stone4), Resign, secondHidden)))
 
 class Tests extends WebappSuite[Event, State, View]:
 
