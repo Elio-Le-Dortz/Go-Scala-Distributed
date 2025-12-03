@@ -39,10 +39,10 @@ def getChainFromStone(stoneMarked: Stone, board: BoardState): Set[Stone] =
 def removeDeadCurrents(
     board: BoardState,
     deadCurrents: Seq[Set[Stone]]
-): BoardState =
+): (BoardState, Map[PlayerColor, Double]) =
   val deadStones = deadCurrents.flatten
-  board.filterNot(stone => deadStones.contains(stone))
 
+  (board.filterNot(stone => deadStones.contains(stone)), deadStones.groupBy(_.owner).view.mapValues(_.size).toMap)
 
 def playStone(
     board: BoardState,
@@ -324,7 +324,13 @@ class Logic extends server.StateMachine[Event, State, View]:
                     )
                   else
                     // Second player agrees, finish marking
-                    val newBoard = removeDeadCurrents(state.board, deadCurrent)
+                    val (newBoard, pointsMap) = removeDeadCurrents(state.board, deadCurrent)
+                    val players = List(state.players.get._1, state.players.get._2)
+                    players.map(p => 
+                      p match
+                        case PlayerColor.Black => p.copy(capturedStones = pointsMap.getOrElse(PlayerColor.White, 0) + p.capturedStones)
+                        case PlayerColor.White => p.copy(capturedStones = pointsMap.getOrElse(PlayerColor.Black, 0) + p.capturedStones)
+                    )
                     val points = calculatePoints(newBoard, state.settings.get, state.players.get)
                     val (winnerColor, winnerPoints) = 
                       if points.getOrElse(PlayerColor.Black, 0.0) > points.getOrElse(PlayerColor.White, 0.0) then
