@@ -39,7 +39,7 @@ def getChainFromStone(stoneMarked: Stone, board: BoardState): Set[Stone] =
 def removeDeadCurrents(
     board: BoardState,
     deadCurrents: Seq[Set[Stone]]
-): (BoardState, Map[PlayerColor, Double]) =
+): (BoardState, Map[PlayerColor, Int]) =
   val deadStones = deadCurrents.flatten
 
   (board.filterNot(stone => deadStones.contains(stone)), deadStones.groupBy(_.owner).view.mapValues(_.size).toMap)
@@ -48,8 +48,42 @@ def playStone(
     board: BoardState,
     stone: Stone,
     settings: GameSettings
-): Option[(BoardState, Int)] = //TODO implement capturing logic
-  Some(board :+ stone, 0) // No stones captured for now
+): Option[(BoardState, Int)] = 
+  val newBoard = board :+ stone
+
+  def loop(remaining: Set[Stone], acc: Seq[Set[Stone]]): Seq[Set[Stone]] =
+    if remaining.isEmpty then acc
+    else
+      val seed = remaining.head
+      val chain = getChainFromStone(seed, newBoard)
+      loop(remaining -- chain, acc :+ chain)
+
+  val chains = loop(newBoard.toSet, Seq.empty)
+  
+  val opponentDeadChains = chains.filter(c => c.nonEmpty && c.head.owner != stone.owner && isDead(c, newBoard, settings))
+  val opponentDeadStones = opponentDeadChains.flatten.toSet
+  val boardAfterOpponentCapture = newBoard.filterNot(opponentDeadStones.contains)
+
+  val selfChain = getChainFromStone(stone, boardAfterOpponentCapture)
+  val selfDead = isDead(selfChain, boardAfterOpponentCapture, settings)
+  if selfDead then None
+  else Some(boardAfterOpponentCapture, opponentDeadStones.size)
+  
+def isDead(chain: Set[Stone], board: BoardState, settings: GameSettings): Boolean =
+  val occupied = board.map(_.coordinates).toSet
+
+  def neighbors(c: Coordinates): List[Coordinates] =
+    List(
+        Coordinates(c.x + 1, c.y),
+        Coordinates(c.x - 1, c.y),
+        Coordinates(c.x, c.y + 1),
+        Coordinates(c.x, c.y - 1)
+      ).filter(n => n.x >= 0 && n.x < settings.width && n.y >= 0 && n.y < settings.height)
+
+  val isAlive = chain.exists { s =>
+        neighbors(s.coordinates).exists(n => !occupied.contains(n))
+      }
+  !isAlive
 
 def calculatePoints(
     board: BoardState,
@@ -412,11 +446,3 @@ class Logic extends server.StateMachine[Event, State, View]:
           )
     }
     
-
-      
-    
-        
-      
-    
-
-
