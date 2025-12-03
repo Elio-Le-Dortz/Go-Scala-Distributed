@@ -3,7 +3,12 @@ package apps.ul2025app124
 import cs214.webapp.UserId
 
 enum View:
-    case Playing(state: PlayingView) 
+    case Playing(state: PlayingView)
+    // one of the player will see the form
+    // and the other will see a message saying "waiting for game creation" or something
+    case CreatingGame(isGameCreator: Boolean) 
+    case SelectingDeadStones(state: SelectingStonesView)
+    case GameFinished(state: finishedGameView)
 
 
 case class PlayingView(
@@ -16,9 +21,41 @@ case class PlayingView(
     hiddenTerritory: Option[Seq[Coordinates]]
 )
 
-case class Player(
+case class SelectingStonesView(
+    settings: GameSettings,
+    viewingPlayer: PlayerSelecting,
+    otherPlayer: PlayerSelecting,
+    aliveStone: Seq[Stone],
+    deadStones: Seq[Stone],
+)
+
+case class finishedGameView(
+    settings: GameSettings,
+    viewingPlayer: PlayerScore,
+    otherPlayer: PlayerScore,
+    stones: Seq[Stone],
+    winner: PlayerColor,
+)
+
+// this should be renamed somtehing like PlayerPlaying, but it's used elsewhere so I don't want to
+case class Player( 
     userId: UserId,
     capturedStones: Int,
+    color: PlayerColor
+)
+
+case class PlayerSelecting(
+    userId: UserId,
+    capturedStones: Int,
+    color: PlayerColor,
+    hasValidated: Boolean
+)
+
+case class PlayerScore(
+    userId: UserId,
+    capturedStones: Int,
+    territory: Int,
+    totalScore: Int,
     color: PlayerColor
 )
 
