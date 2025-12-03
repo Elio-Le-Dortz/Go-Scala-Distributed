@@ -4,6 +4,9 @@ import Move.*
 import PlayerColor.*
 import GameMode.* 
 import PlayingView.*
+import apps.ul2025app124.Event.markingAliveOrDead
+import apps.ul2025app124.MarkingMove.markStone
+import apps.ul2025app124.Event.FormComplete
 
 
 val stone1 = Stone(Coordinates(32, -4), Black)
@@ -17,6 +20,9 @@ val player2 = Player("AliceIsEnjoyingTheMoment", 10, White)
 val firstHidden = None
 val secondHidden = Some(Seq(Coordinates(3,3), Coordinates(4,8), Coordinates(9,1), Coordinates(22,10), Coordinates(0,1), Coordinates(9,7)))
 val someEvents = List(Pass, Resign, NoMove, PlayStone(stone1), PlayStone(stone2))
+val otherEvents = List(Event.playAgain, markingAliveOrDead(MarkingMove.markStone(stone3)), 
+markingAliveOrDead(MarkingMove.Agree), markingAliveOrDead(MarkingMove.Disagree),
+FormComplete(21, 32.1, weirdSettings, Black))
 val someViews = List(View.Playing(PlayingView(defaultSettings,
  player1, 
  player2, 
@@ -34,6 +40,9 @@ class Tests extends WebappSuite[Event, State, View]:
     test("Event wire test"):
         for event <- someEvents do
             Event.Playing(event).testEventWire
+        
+        for other <- otherEvents do
+            other.testEventWire
 
     test("View wire test"):
         for view <- someViews do
