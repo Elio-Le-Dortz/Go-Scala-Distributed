@@ -26,43 +26,87 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
         div(
             style := "position: absolute; top: 20vh; left: 0; width: 100vw; height: 80vh; margin: 0; padding: 0;",
             view match
-                case View.Playing(state) => renderPLaying(state)
+                case View.Playing(state) => renderPlaying(state)
                 case View.CreatingGame(isGameCreator) => renderCreatingGame(isGameCreator)
-                case View.SelectingDeadStones(state) => h1("State SelectingDeadStones not implemented yet")
+                case View.SelectingDeadStones(state) => renderSelecting(state)
                 case View.GameFinished(state) => h1("State GameFinished not implemented yet")
         )
 
-    def renderPLaying(state: PlayingView) =
-        hsplit(
-            0.7,
-            centerContent(makeBoard(state)),
-            centerPadding("0px", "0px", "0px", "40px")(
-                vbox(
-                    makeCard(state.viewingPlayer, state.playerThatMustPlay, true),
-                    makeCard(state.otherPlayer, state.playerThatMustPlay, false),
-                    centerContent(
-                        hbox(
-                            centerPadding("0px", "10px", "0px", "10px")(
+    def renderPlaying(state: PlayingView) =
+        baseLayout(
+            makeBoard(
+                state.settings.width,
+                state.settings.height)(
+                playingViewOnClick(state),
+                playingViewStack(state)
+            ),
+            vbox(
+                makeCardPlaying(state.viewingPlayer, state.playerThatMustPlay, true),
+                makeCardPlaying(state.otherPlayer, state.playerThatMustPlay, false),
+                centerContent(
+                    hbox(
+                        centerPadding("0px", "10px", "0px", "10px")(
                             niceButton("Pass", () => {
                                 dom.console.log(s"Clicked pass")
                                 sendEvent(Event.Playing(Move.Pass))
                             })
-                            ),
-                            centerPadding("0px", "10px", "0px", "10px")(
+                        ),
+                        centerPadding("0px", "10px", "0px", "10px")(
                             niceButton("Resign", () => {
                                 dom.console.log(s"Clicked resign")
                                 sendEvent(Event.Playing(Move.Resign))
                             })
-                            )
                         )
                     )
                 )
             )
         )
 
+    def renderSelecting(state: SelectingStonesView) =
+        baseLayout(
+            makeBoard(
+                state.settings.width,
+                state.settings.height)(
+                selectingViewOnClick(state),
+                selectingViewStack(state)
+            ),
+            vbox(
+                makeCardSelecting(state.viewingPlayer),
+                makeCardSelecting(state.otherPlayer),
+                centerContent(
+                    hbox(
+                        centerPadding("0px", "10px", "0px", "10px")(
+                            niceButton("Accept stones", () => {
+                                dom.console.log(s"Clicked accept stones")
+                                sendEvent(Event.markingAliveOrDead(MarkingMove.Agree))
+                            })
+                        ),
+                        centerPadding("0px", "10px", "0px", "10px")(
+                            niceButton("Return to play", () => {
+                                dom.console.log(s"Clicked return to play")
+                                sendEvent(Event.markingAliveOrDead(MarkingMove.Disagree))
+                            })
+                        )
+                    )
+                )
+            )
+        )
+
+    def baseLayout(board: Frag, info: Frag) =
+        hsplit(
+            0.7,
+            centerContent(
+                board
+            ),
+            centerPadding("0px", "0px", "0px", "40px")(
+                info
+            )
+        )
+
     def renderCreatingGame(isGameCreator: Boolean) =
         if !isGameCreator then 
-            h1("Waiting for other player to create game")
+            centerContent:
+                h1("Waiting for other player to create a game...")
         else
             centerPadding("40px", "40px", "40px", "40px"):
                 vbox(
@@ -149,11 +193,50 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                         })
                 )
 
-
-    def makeBoard(state: PlayingView) =
+    def playingViewStack(state: PlayingView): (x: Int, y: Int) => Frag =
+        // currying to compute the map only once
         val width = state.settings.width
         val height = state.settings.height
         val stones: Map[Coordinates, PlayerColor] = state.stones.map(s => (s.coordinates, s.owner)).toMap
+        (x, y) =>
+            stack(
+                drawIntersection(x, y, width, height),
+                playingDrawStone(stones, x, y),
+                drawLastMove(state.lastPlayedMove, x, y)
+            )
+
+    def selectingViewStack(state: SelectingStonesView): (x: Int, y: Int) => Frag =
+        // currying to compute the map only once
+        val width = state.settings.width
+        val height = state.settings.height
+        val aliveStone: Map[Coordinates, PlayerColor] = state.aliveStone.map(s => (s.coordinates, s.owner)).toMap
+        val deadStones: Map[Coordinates, PlayerColor] = state.deadStones.map(s => (s.coordinates, s.owner)).toMap
+        (x, y) =>
+            stack(
+                drawIntersection(x, y, width, height),
+                selectingDrawStone(aliveStone, deadStones, x, y),
+            )
+
+    def playingViewOnClick(state: PlayingView): (x: Int, y: Int) => Unit = 
+        (x, y) => 
+            dom.console.log(s"Clicked at ($x, $y)")
+            sendEvent(Event.Playing(Move.PlayStone(Stone(Coordinates(x, y), state.playerThatMustPlay))))
+
+    def selectingViewOnClick(state: SelectingStonesView): (x: Int, y: Int) => Unit = 
+        val allStones = state.deadStones ++ state.aliveStone
+        val coordToColor: Map[Coordinates, PlayerColor] = allStones.map(s => (s.coordinates, s.owner)).toMap
+        (x, y) => 
+            val coord = Coordinates(x, y)
+            dom.console.log(s"Clicked at ($x, $y)")
+            // if the player clicks on an intersection whitout a stone,
+            // then it's fine to return a stone of any color as the backend
+            // will realize that this stone is not part of the board
+            sendEvent(Event.markingAliveOrDead(MarkingMove.markStone(
+                    Stone(coord, coordToColor.getOrElse(coord, PlayerColor.Black))
+                )))
+                    
+
+    def makeBoard(width: Int, height: Int)(onClick: (x: Int, y: Int) => Unit, stackMaker: (x: Int, y: Int) => Frag) =
         div(
             style := s"""  height: 90%; aspect-ratio: $width / $height; background-color: gold; 
             position: relative; display: flex; justify-content: center; align-items: center;""",
@@ -168,13 +251,9 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                 div(
                     onclick := { () => 
                         dom.console.log(s"Clicked at ($x, $y)")
-                        sendEvent(Event.Playing(Move.PlayStone(Stone(Coordinates(x, y), state.playerThatMustPlay))))
+                        sendEvent(Event.Playing(Move.PlayStone(Stone(Coordinates(x, y), PlayerColor.Black))))
                     },
-                    stack(
-                        drawIntersection(x, y, width, height),
-                        drawStone(stones, x, y),
-                        drawLastMove(state.lastPlayedMove, x, y)
-                    )
+                    stackMaker(x, y)
                 )
             )
         )
@@ -202,18 +281,39 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                 style := s"transform: rotate(${angle}deg);",
             )
 
-    def drawStone(stones: Map[Coordinates, PlayerColor], x: Int, y: Int): Frag =
+    def playingDrawStone(stones: Map[Coordinates, PlayerColor], x: Int, y: Int): Frag =
         stones.get(Coordinates(x, y)) match
             case Some(color) => 
                 val image: String = color match
                     case PlayerColor.Black => "black"
                     case PlayerColor.White => "white"
-                    img(
-                        cls := "stone",
-                        src := s"/static/${image}_stone.png",
-                        alt := "stone"
-                    )
+                img(
+                    cls := "stone",
+                    src := s"/static/${image}_stone.png",
+                    alt := "stone"
+                )
             case None => div()
+
+    def selectingDrawStone(aliveStones: Map[Coordinates, PlayerColor], deadStones: Map[Coordinates, PlayerColor],
+        x: Int, y: Int): Frag =
+        val (color, opacity, hasSome): (PlayerColor, String, Boolean) = 
+            (aliveStones.get(Coordinates(x, y)), deadStones.get(Coordinates(x, y))) match
+                case (Some(c), _) => (c, "1", true)
+                case (_, Some(c)) => (c, "0.5", true)
+                case _ => (PlayerColor.Black, "1", false) // color and opacity are placholders
+        if !hasSome then
+            frag()
+        else
+            val image: String = color match
+                case PlayerColor.Black => "black"
+                case PlayerColor.White => "white"
+
+            img(
+                cls := "stone",
+                src := s"/static/${image}_stone.png",
+                alt := "stone",
+                style := s"opacity: ${opacity};"
+            )
 
     def drawLastMove(stones: Move, x: Int, y: Int): Frag =
         stones match
@@ -229,7 +329,7 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                 else div()
             case _ => div()
 
-    def makeCard(player: Player, playerThatMustPlay: PlayerColor, isTopCard: Boolean): Frag = 
+    def makeCardPlaying(player: Player, playerThatMustPlay: PlayerColor, isTopCard: Boolean): Frag = 
         val (color, textColor): (String, String) = player.color match
             case PlayerColor.Black => ("black", "white")
             case PlayerColor.White => ("white", "black")
@@ -242,14 +342,41 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                     hsplit(
                         0.7,
                         vbox(
-                            h1(style := textStyle, player.userId),
-                            h1(style := textStyle, s"Stone captured: ${player.capturedStones}")
+                            p(style := textStyle, player.userId),
+                            p(style := textStyle, s"Stone captured: ${player.capturedStones}")
                         ),
                         centerPadding("5px", "5px", "5px", "5px"){
                             (player.color == playerThatMustPlay, isTopCard) match
                             case (true, true) => h1(style := textStyle, "Your turn!")
                             case (true, false) => h1(style := textStyle, "Opopent's turn!")
                             case _ => div()
+                        }
+                    )
+                )
+            )
+        )
+
+    def makeCardSelecting(player: PlayerSelecting): Frag = 
+        val (color, textColor): (String, String) = player.color match
+            case PlayerColor.Black => ("black", "white")
+            case PlayerColor.White => ("white", "black")
+        val textStyle: String = s"color: ${textColor};"
+        centerPadding("20px", "20px", "20px", "20px")(
+            div(
+                cls := s"${color}card",
+
+                centerPadding("5px", "20px", "5px", "20px")(
+                    hsplit(
+                        0.7,
+                        vbox(
+                            p(style := textStyle, player.userId),
+                            p(style := textStyle, s"Stone captured: ${player.capturedStones}")
+                        ),
+                        centerPadding("5px", "5px", "5px", "5px"){
+                            if player.hasValidated then
+                                h1(style := textStyle, "Validated ️✅")
+                            else
+                                h1(style := textStyle, "Pending...")
                         }
                     )
                 )
