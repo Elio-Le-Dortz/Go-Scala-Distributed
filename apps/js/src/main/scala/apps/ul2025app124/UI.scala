@@ -92,6 +92,36 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
             )
         )
 
+    // def renderGameFinished(state: finishedGameView) =
+    //     baseLayout(
+    //         makeBoard(
+    //             state.settings.width,
+    //             state.settings.height)(
+    //             selectingViewOnClick(state),
+    //             selectingViewStack(state)
+    //         ),
+    //         vbox(
+    //             makeCardSelecting(state.viewingPlayer),
+    //             makeCardSelecting(state.otherPlayer),
+    //             centerContent(
+    //                 hbox(
+    //                     centerPadding("0px", "10px", "0px", "10px")(
+    //                         niceButton("Accept stones", () => {
+    //                             dom.console.log(s"Clicked accept stones")
+    //                             sendEvent(Event.markingAliveOrDead(MarkingMove.Agree))
+    //                         })
+    //                     ),
+    //                     centerPadding("0px", "10px", "0px", "10px")(
+    //                         niceButton("Return to play", () => {
+    //                             dom.console.log(s"Clicked return to play")
+    //                             sendEvent(Event.markingAliveOrDead(MarkingMove.Disagree))
+    //                         })
+    //                     )
+    //                 )
+    //             )
+    //         )
+    //     )
+
     def baseLayout(board: Frag, info: Frag) =
         hsplit(
             0.7,
@@ -219,7 +249,7 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
 
     def playingViewOnClick(state: PlayingView): (x: Int, y: Int) => Unit = 
         (x, y) => 
-            dom.console.log(s"Clicked at ($x, $y)")
+            dom.console.log(s"Clicked at ($x, $y),  in playing state")
             sendEvent(Event.Playing(Move.PlayStone(Stone(Coordinates(x, y), state.playerThatMustPlay))))
 
     def selectingViewOnClick(state: SelectingStonesView): (x: Int, y: Int) => Unit = 
@@ -227,7 +257,7 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
         val coordToColor: Map[Coordinates, PlayerColor] = allStones.map(s => (s.coordinates, s.owner)).toMap
         (x, y) => 
             val coord = Coordinates(x, y)
-            dom.console.log(s"Clicked at ($x, $y)")
+            dom.console.log(s"Clicked at ($x, $y), in selecting state")
             // if the player clicks on an intersection whitout a stone,
             // then it's fine to return a stone of any color as the backend
             // will realize that this stone is not part of the board
@@ -250,8 +280,7 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
             yield
                 div(
                     onclick := { () => 
-                        dom.console.log(s"Clicked at ($x, $y)")
-                        sendEvent(Event.Playing(Move.PlayStone(Stone(Coordinates(x, y), PlayerColor.Black))))
+                        onClick(x, y)
                     },
                     stackMaker(x, y)
                 )
