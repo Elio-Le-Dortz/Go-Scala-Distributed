@@ -29,7 +29,7 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                 case View.Playing(state) => renderPlaying(state)
                 case View.CreatingGame(isGameCreator) => renderCreatingGame(isGameCreator)
                 case View.SelectingDeadStones(state) => renderSelecting(state)
-                case View.GameFinished(state) => h1("State GameFinished not implemented yet")
+                case View.GameFinished(state) => renderGameFinished(state)
         )
 
     def renderPlaying(state: PlayingView) =
@@ -92,35 +92,36 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
             )
         )
 
-    // def renderGameFinished(state: finishedGameView) =
-    //     baseLayout(
-    //         makeBoard(
-    //             state.settings.width,
-    //             state.settings.height)(
-    //             selectingViewOnClick(state),
-    //             selectingViewStack(state)
-    //         ),
-    //         vbox(
-    //             makeCardSelecting(state.viewingPlayer),
-    //             makeCardSelecting(state.otherPlayer),
-    //             centerContent(
-    //                 hbox(
-    //                     centerPadding("0px", "10px", "0px", "10px")(
-    //                         niceButton("Accept stones", () => {
-    //                             dom.console.log(s"Clicked accept stones")
-    //                             sendEvent(Event.markingAliveOrDead(MarkingMove.Agree))
-    //                         })
-    //                     ),
-    //                     centerPadding("0px", "10px", "0px", "10px")(
-    //                         niceButton("Return to play", () => {
-    //                             dom.console.log(s"Clicked return to play")
-    //                             sendEvent(Event.markingAliveOrDead(MarkingMove.Disagree))
-    //                         })
-    //                     )
-    //                 )
-    //             )
-    //         )
-    //     )
+    def renderGameFinished(state: finishedGameView) =
+        val winner = state.winner match
+            case PlayerColor.Black => "Black"
+            case PlayerColor.White => "White"
+        
+        baseLayout(
+            makeBoard(
+                state.settings.width,
+                state.settings.height)(
+                gameFinishedViewOnClick,
+                gameFinishedStack(state)
+            ),
+            vbox(
+                makeCardFinished(state.viewingPlayer),
+                makeCardFinished(state.otherPlayer),
+                centerContent(
+                    hbox(
+                        centerPadding("0px", "10px", "0px", "10px")(
+                            niceButton("New game", () => {
+                                dom.console.log(s"Clicked on new game")
+                                sendEvent(Event.playAgain)
+                            })
+                        ),
+                        centerPadding("0px", "10px", "0px", "10px")(
+                            h1(s"${winner} wins!")
+                        ),                      
+                    )
+                )
+            )
+        )
 
     def baseLayout(board: Frag, info: Frag) =
         hsplit(
@@ -247,6 +248,17 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                 selectingDrawStone(aliveStone, deadStones, x, y),
             )
 
+    def gameFinishedStack(state: finishedGameView): (x: Int, y: Int) => Frag =
+        // currying to compute the map only once
+        val width = state.settings.width
+        val height = state.settings.height
+        val stones: Map[Coordinates, PlayerColor] = state.stones.map(s => (s.coordinates, s.owner)).toMap
+        (x, y) =>
+            stack(
+                drawIntersection(x, y, width, height),
+                playingDrawStone(stones, x, y),
+            )
+
     def playingViewOnClick(state: PlayingView): (x: Int, y: Int) => Unit = 
         (x, y) => 
             dom.console.log(s"Clicked at ($x, $y),  in playing state")
@@ -264,6 +276,10 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
             sendEvent(Event.markingAliveOrDead(MarkingMove.markStone(
                     Stone(coord, coordToColor.getOrElse(coord, PlayerColor.Black))
                 )))
+
+    def gameFinishedViewOnClick: (x: Int, y: Int) => Unit = 
+        (x, y) =>
+            dom.console.log(s"Clicked at ($x, $y), in game finished, so no event lol")
                     
 
     def makeBoard(width: Int, height: Int)(onClick: (x: Int, y: Int) => Unit, stackMaker: (x: Int, y: Int) => Frag) =
@@ -371,8 +387,8 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                     hsplit(
                         0.7,
                         vbox(
-                            p(style := textStyle, player.userId),
-                            p(style := textStyle, s"Stone captured: ${player.capturedStones}")
+                            span(style := textStyle, player.userId),
+                            span(style := textStyle, s"Stone captured: ${player.capturedStones}")
                         ),
                         centerPadding("5px", "5px", "5px", "5px"){
                             (player.color == playerThatMustPlay, isTopCard) match
@@ -398,14 +414,39 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                     hsplit(
                         0.7,
                         vbox(
-                            p(style := textStyle, player.userId),
-                            p(style := textStyle, s"Stone captured: ${player.capturedStones}")
+                            span(style := textStyle, player.userId),
+                            span(style := textStyle, s"Stone captured: ${player.capturedStones}")
                         ),
                         centerPadding("5px", "5px", "5px", "5px"){
                             if player.hasValidated then
                                 h1(style := textStyle, "Validated ️✅")
                             else
                                 h1(style := textStyle, "Pending...")
+                        }
+                    )
+                )
+            )
+        )
+
+    def makeCardFinished(player: PlayerScore): Frag = 
+        val (color, textColor): (String, String) = player.color match
+            case PlayerColor.Black => ("black", "white")
+            case PlayerColor.White => ("white", "black")
+        val textStyle: String = s"color: ${textColor};"
+        centerPadding("20px", "20px", "20px", "20px")(
+            div(
+                cls := s"${color}card",
+
+                centerPadding("5px", "20px", "5px", "20px")(
+                    hsplit(
+                        0.7,
+                        vbox(
+                            span(style := textStyle, player.userId),
+                            span(style := textStyle, s"Stone captured: ${player.capturedStones}"),
+                            span(style := textStyle, s"Territory: ${player.territory}"),
+                        ),
+                        centerPadding("5px", "5px", "5px", "5px"){
+                                h1(style := textStyle, s"Score: ${player.totalScore}")
                         }
                     )
                 )
@@ -454,6 +495,11 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
     def vbox(content: Frag*): Frag =
         div(cls := "vbox",
             for c <- content yield c
+        )
+
+    def vboxGap(gap: String = "4px")(content: Frag*): Frag =
+        div(style := s"display: flex; flex-direction: column; gap: $gap;",
+        for c <- content yield c
         )
 
     def hbox(content: Frag*): Frag =
