@@ -48,13 +48,15 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                         centerPadding("0px", "10px", "0px", "10px")(
                             niceButton("Pass", () => {
                                 dom.console.log(s"Clicked pass")
-                                sendEvent(Event.Playing(Move.Pass))
+                                if state.viewingPlayer.color == state.playerThatMustPlay then
+                                    sendEvent(Event.Playing(Move.Pass))
                             })
                         ),
                         centerPadding("0px", "10px", "0px", "10px")(
                             niceButton("Resign", () => {
                                 dom.console.log(s"Clicked resign")
-                                sendEvent(Event.Playing(Move.Resign))
+                                if state.viewingPlayer.color == state.playerThatMustPlay then
+                                    sendEvent(Event.Playing(Move.Resign))
                             })
                         )
                     )
@@ -262,7 +264,8 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
     def playingViewOnClick(state: PlayingView): (x: Int, y: Int) => Unit = 
         (x, y) => 
             dom.console.log(s"Clicked at ($x, $y),  in playing state")
-            sendEvent(Event.Playing(Move.PlayStone(Stone(Coordinates(x, y), state.playerThatMustPlay))))
+            if state.viewingPlayer.color == state.playerThatMustPlay then
+                sendEvent(Event.Playing(Move.PlayStone(Stone(Coordinates(x, y), state.playerThatMustPlay))))
 
     def selectingViewOnClick(state: SelectingStonesView): (x: Int, y: Int) => Unit = 
         val allStones = state.deadStones ++ state.aliveStone
