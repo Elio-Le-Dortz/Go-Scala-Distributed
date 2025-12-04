@@ -408,7 +408,7 @@ class Logic extends server.StateMachine[Event, State, View]:
                     val (newBoard, pointsMap) = removeDeadCurrents(state.board, deadCurrent)
                     val players = List(state.players.get._1, state.players.get._2)
                     players.map(p => 
-                      p match
+                      p.color match
                         case PlayerColor.Black => p.copy(capturedStones = pointsMap.getOrElse(PlayerColor.White, 0) + p.capturedStones)
                         case PlayerColor.White => p.copy(capturedStones = pointsMap.getOrElse(PlayerColor.Black, 0) + p.capturedStones)
                     )
