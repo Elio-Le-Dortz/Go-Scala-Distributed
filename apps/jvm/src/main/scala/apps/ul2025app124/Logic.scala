@@ -89,8 +89,55 @@ def calculatePoints(
     board: BoardState,
     settings: GameSettings,
     players: (Player, Player)
-): Map[PlayerColor, Double] = //TODO implement scoring logic
-  Map() // Return 0 points for now
+): Map[PlayerColor, Double] =
+  val occupied = board.map(s => s.coordinates -> s.owner).toMap
+
+  def neighbors(c: Coordinates): List[Coordinates] =
+    List(
+      Coordinates(c.x + 1, c.y),
+      Coordinates(c.x - 1, c.y),
+      Coordinates(c.x, c.y + 1),
+      Coordinates(c.x, c.y - 1)
+    ).filter(n => n.x >= 0 && n.x < settings.width && n.y >= 0 && n.y < settings.height)
+
+  def floodRegion(start: Coordinates, seen: Set[Coordinates]): (Set[Coordinates], Set[PlayerColor]) =
+
+    def loop(queue: List[Coordinates], visited: Set[Coordinates], borders: Set[PlayerColor]): (Set[Coordinates], Set[PlayerColor]) =
+      queue match
+        case Nil => (visited, borders)
+        case coord :: rest =>
+          if visited.contains(coord) then loop(rest, visited, borders)
+          else
+            val (nextQueue, newBorders) = neighbors(coord).foldLeft((rest, borders)) { case ((q, b), n) =>
+              occupied.get(n) match
+                case Some(color) => (q, b + color)
+                case None => if visited.contains(n) || q.contains(n) then (q, b) else (n :: q, b)
+            }
+            loop(nextQueue, visited + coord, newBorders)
+    loop(List(start), seen, Set.empty)
+
+  def scan(remaining: Set[Coordinates], acc: Map[PlayerColor, Int]): Map[PlayerColor, Int] =
+    if remaining.isEmpty then acc
+    else
+      val seed = remaining.head
+      val (region, borders) = floodRegion(seed, Set.empty)
+      val updatedAcc =
+        if borders.size == 1 then
+          val ownerOfRegion = borders.head
+          acc.updated(ownerOfRegion, acc.getOrElse(ownerOfRegion, 0) + region.size)
+        else acc
+      scan(remaining -- region, updatedAcc)
+
+  val emptyCoords =
+    (for
+      x <- 0 until settings.width
+      y <- 0 until settings.height
+      c = Coordinates(x, y)
+      if !occupied.contains(c)
+    yield c).toSet
+
+  val territory = scan(emptyCoords, Map.empty)
+  territory.view.mapValues(_.toDouble).toMap
 
 def boardWithRandomPenaltyStones(
     width: Int,
@@ -357,12 +404,11 @@ class Logic extends server.StateMachine[Event, State, View]:
                       )
                     )
                   else
-
                     // Second player agrees, finish marking
                     val (newBoard, pointsMap) = removeDeadCurrents(state.board, deadCurrent)
                     val players = List(state.players.get._1, state.players.get._2)
                     players.map(p => 
-                      p.color match
+                      p match
                         case PlayerColor.Black => p.copy(capturedStones = pointsMap.getOrElse(PlayerColor.White, 0) + p.capturedStones)
                         case PlayerColor.White => p.copy(capturedStones = pointsMap.getOrElse(PlayerColor.Black, 0) + p.capturedStones)
                     )
