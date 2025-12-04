@@ -176,9 +176,12 @@ class Logic extends server.StateMachine[Event, State, View]:
     )
 
   override def project(state: State)(userId: UserId): View = 
+    
     state.phase match
       case GamePhase.BeforeGameForm => 
-        throw new Exception("No view available before game starts")
+        val tosend = View.CreatingGame(userId == state.users.head)
+        println(s"Projecting BeforeGameForm view to user $userId: $tosend")
+        tosend
       
       case GamePhase.Playing(lastMove, turn) =>
         val (viewingPlayer, otherPlayer) = state.players match
@@ -205,12 +208,72 @@ class Logic extends server.StateMachine[Event, State, View]:
         ))
       
       case GamePhase.ChoosingAliveOrDead(coolDown, deadChains,agreeing,  turnBeforeMarking) =>
+        val selectingPlayers = state.players match
+          case Some(p1,p2) =>
+            
+            List(
+                PlayerSelecting(
+                p1.userId,
+                p1.capturedStones,
+                p1.color,
+                agreeing.contains(p1.userId)
+              ),
+              PlayerSelecting(
+                p2.userId,
+                p2.capturedStones,
+                p2.color,
+                agreeing.contains(p2.userId)
+              )
+            )
+            
+          case _ => throw new Exception("Both players must be present in ChoosingAliveOrDead phase")
+        
         // Handle the alive/dead marking phase
-        throw new Exception("ChoosingAliveOrDead view not yet implemented")
+        View.SelectingDeadStones(
+          SelectingStonesView(
+            settings = state.settings.get,
+            viewingPlayer = selectingPlayers.filter(p=>p.userId == userId).head,
+            otherPlayer = selectingPlayers.filter(p=>p.userId != userId).head,
+            aliveStone = state.board.filter(stone => !deadChains.flatten.contains(stone)),
+            deadStones = deadChains.flatten
+          )
+        )
       
       case GamePhase.Endgame(winner, points) =>
+
+        val points = calculatePoints(state.board, state.settings.get, state.players.get)
+        val scorePlayers = state.players match
+          case Some(p1,p2) =>
+            
+            List(
+                PlayerScore(
+                p1.userId,
+                p1.capturedStones,
+                (points(p1.color) - p1.capturedStones - (if p1.color == PlayerColor.Black then state.settings.get.komi else 0)).toInt,
+                points(p1.color).toInt, // TODO !!!!!!! DOUBLUE DOUBLE DOUBLEUI
+                p1.color
+              ),
+              PlayerScore(
+                p2.userId,
+                p2.capturedStones,
+                (points(p2.color) - p2.capturedStones - (if p2.color == PlayerColor.Black then state.settings.get.komi else 0)).toInt,
+                points(p2.color).toInt,// TODO !!!!!!! DOUBLUE DOUBLE DOUBLEUI
+                p2.color
+              )
+            )
+            
+          case _ => throw new Exception("Both players must be present in Endgame phase")
+        
         // Handle endgame view
-        throw new Exception("Endgame view not yet implemented")
+        View.GameFinished(
+          finishedGameView(
+            settings = state.settings.get,
+            viewingPlayer = scorePlayers.filter(p=>p.userId == userId).head,
+            otherPlayer = scorePlayers.filter(p=>p.userId != userId).head,
+            stones = state.board,
+            winner = winner
+          )
+        )
 
   override def transition(state: State)(userId: UserId, event: Event): Try[Seq[Action[State]]] =
     Try{
