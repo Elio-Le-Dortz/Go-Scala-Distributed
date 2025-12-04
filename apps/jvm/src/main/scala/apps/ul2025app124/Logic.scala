@@ -276,153 +276,166 @@ class Logic extends server.StateMachine[Event, State, View]:
         )
 
   override def transition(state: State)(userId: UserId, event: Event): Try[Seq[Action[State]]] =
-    Try{
+    Try:
       event match
         case Event.FormComplete(penalty, komi, gameSettings, player1Color) =>
           if(state.phase != GamePhase.BeforeGameForm) then
             List(Action.Alert("Game has already started!"))
+          else
           if(penalty <0) then
             List(Action.Alert("Penalty cannot be negative!"))
+          else
           if gameSettings.width <=0 || gameSettings.height <=0 then
             List(Action.Alert("Board dimensions must be positive!"))
-          
+          else
+            val settings = GameSettings(
+              width = gameSettings.width,
+              height = gameSettings.height,
+              gameSettings.gameMode,
+              komi
+            )
 
-          
-          val settings = GameSettings(
-            width = gameSettings.width,
-            height = gameSettings.height,
-            gameSettings.gameMode,
-            komi
-          )
+            
 
-          
+            val board = 
+              if penalty == 0 then Seq()
+              else
+                boardWithRandomPenaltyStones(
+                  settings.width,
+                  settings.height,
+                  penalty
+                )
+            
+            val player1 = Player(userId,0, player1Color)
+            val player2Color = if player1Color == PlayerColor.Black then PlayerColor.White else PlayerColor.Black
+            val player2 = Player(
+              state.users.filter(_ != userId).head,
+              0,
+              player2Color
+            )
 
-          val board = 
-            if penalty == 0 then Seq()
-            else
-              boardWithRandomPenaltyStones(
-                settings.width,
-                settings.height,
-                penalty
-              )
-          
-          val player1 = Player(userId,0, player1Color)
-          val player2Color = if player1Color == PlayerColor.Black then PlayerColor.White else PlayerColor.Black
-          val player2 = Player(
-            state.users.filter(_ != userId).head,
-            0,
-            player2Color
-          )
-
-          List(
-            Action.Alert("Game started!"),
-            Action.Render[State](
-              State(
-                state.users,
-                Some(player1, player2),
-                Some(settings),
-                phase = GamePhase.Playing(
-                  lastMove = Move.NoMove,
-                  turn = PlayerColor.Black
-                ),
-                board = board
+            List(
+              Action.Alert("Game started!"),
+              Action.Render[State](
+                State(
+                  state.users,
+                  Some(player1, player2),
+                  Some(settings),
+                  phase = GamePhase.Playing(
+                    lastMove = Move.NoMove,
+                    turn = PlayerColor.Black
+                  ),
+                  board = board
+                )
               )
             )
-          )
 
         case Event.Playing(move) => 
+  
           state.phase match
             case GamePhase.Playing(lastMove, turn) =>
+              println("Processing move in Playing phase")
               val players = List(state.players.get._1, state.players.get._2)
-              if players.exists(p => p.userId == userId && p.color == turn)  then
+              
+              if players.exists(p => p.userId == userId && p.color != turn)  then
+                println(s"User $userId is making a move but its not its turn: $move")
                 List(Action.Alert("It's not your turn!"))
+              else
+                move match
+                  case Move.PlayStone(stone) =>
+                    if stone.owner != turn then
+                      println(s"Stone color ${stone.owner} does not match turn color $turn")
+                      List(Action.Alert("It's not your turn! (stone color mismatch)"))
+                    else
+                    if stone.coordinates.x <0 || stone.coordinates.x >= state.settings.get.width ||
+                        stone.coordinates.y <0 || stone.coordinates.y >= state.settings.get.height then
+                      println(s"Stone coordinates (${stone.coordinates.x}, ${stone.coordinates.y}) out of bounds")
+                      List(Action.Alert("Stone coordinates out of bounds!"))
+                    else
+                    if state.board.exists(s => s.coordinates == stone.coordinates) then
+                      println(s"There is already a stone at position (${stone.coordinates.x}, ${stone.coordinates.y})")
+                      List(Action.Alert("There is already a stone at that position!"))
+                    else
+                      val afterMove = playStone(state.board, stone, state.settings.get)
+                      if afterMove.isEmpty then
+                        println(s"Move at (${stone.coordinates.x}, ${stone.coordinates.y}) is invalid (suicide)")
+                        List(Action.Alert("Invalid move!"))
+                      else
+                        val nextTurn = if turn == PlayerColor.Black then PlayerColor.White else PlayerColor.Black
 
-              move match
-                case Move.PlayStone(stone) =>
-                  if stone.owner != turn then
-                    List(Action.Alert("It's not your turn! (stone color mismatch)"))
-
-                  if stone.coordinates.x <0 || stone.coordinates.x >= state.settings.get.width ||
-                     stone.coordinates.y <0 || stone.coordinates.y >= state.settings.get.height then
-                    List(Action.Alert("Stone coordinates out of bounds!"))
-                  
-                  if state.board.exists(s => s.coordinates == stone.coordinates) then
-                    List(Action.Alert("There is already a stone at that position!"))
-                  
-                  val afterMove = playStone(state.board, stone, state.settings.get)
-                  if afterMove.isEmpty then
-                    List(Action.Alert("Invalid move!"))
-
-                  val nextTurn = if turn == PlayerColor.Black then PlayerColor.White else PlayerColor.Black
-
-                  players.map(p => 
-                    if p.color == turn then
-                      p.copy(capturedStones = p.capturedStones + afterMove.get._2)
-                    else p
-                  )
-
-                  List(
-                    Action.Alert(s"${turn.toString()} played at (${stone.coordinates.x}, ${stone.coordinates.y})"),
-                    Action.Render[State](
-                      state.copy(
-                        phase = GamePhase.Playing(
-                          lastMove = move,
-                          turn = nextTurn
-                        ),
-                        board = afterMove.get._1,
-                        players = Some(
-                            players(1),
-                            players(2)
-                      )
-                    )
-                    ))
-                
-                case Move.Pass =>
-                  if lastMove == Move.Pass then
-                    val nextTurn = if turn == PlayerColor.Black then PlayerColor.White else PlayerColor.Black
-                    
-                    List(
-                      Action.Alert("Both players passed! Game over."),
-                      Action.Render[State](
-                        state.copy(
-                          phase = GamePhase.ChoosingAliveOrDead(
-                            coolDown = false,
-                            deadCurrent = Nil,
-                            agreeingPlayers = Seq(),
-                            turnBeforeMarking = nextTurn
+                        players.map(p => 
+                          if p.color == turn then
+                            p.copy(capturedStones = p.capturedStones + afterMove.get._2)
+                          else p
                         )
-                      )
-                    ))
-                  else
-                    val nextTurn = if turn == PlayerColor.Black then PlayerColor.White else PlayerColor.Black
-                    List(
-                      Action.Render[State](
-                        state.copy(
-                          phase = GamePhase.Playing(
-                            lastMove = move,
-                            turn = nextTurn
+                        println(s"Move played at (${stone.coordinates.x}, ${stone.coordinates.y}) by $turn")
+                        List(
+                          //Action.Alert(s"${turn.toString()} played at (${stone.coordinates.x}, ${stone.coordinates.y})"),
+                          Action.Render[State](
+                            state.copy(
+                              phase = GamePhase.Playing(
+                                lastMove = move,
+                                turn = nextTurn
+                              ),
+                              board = afterMove.get._1,
+                              players = Some(
+                                  players(1),
+                                  players(2)
+                            )
+                          )
+                          ))
+                  
+                  case Move.Pass =>
+                    println("Processing Pass move")
+                    if lastMove == Move.Pass then
+                      
+                      val nextTurn = if turn == PlayerColor.Black then PlayerColor.White else PlayerColor.Black
+                      
+                      List(
+                        Action.Alert("Both players passed! Game over."),
+                        Action.Render[State](
+                          state.copy(
+                            phase = GamePhase.ChoosingAliveOrDead(
+                              coolDown = false,
+                              deadCurrent = Nil,
+                              agreeingPlayers = Seq(),
+                              turnBeforeMarking = nextTurn
+                          )
+                        )
+                      ))
+                    else
+                      val nextTurn = if turn == PlayerColor.Black then PlayerColor.White else PlayerColor.Black
+                      List(
+                        Action.Render[State](
+                          state.copy(
+                            phase = GamePhase.Playing(
+                              lastMove = move,
+                              turn = nextTurn
+                            )
                           )
                         )
                       )
-                    )
-                
-                case Move.Resign =>
-                  val winner = if turn == PlayerColor.Black then PlayerColor.White else PlayerColor.Black
-                  val points = calculatePoints(state.board, state.settings.get, state.players.get)
-                  List(
-                    Action.Alert(s"${turn.toString()} resigned! ${winner.toString()} wins!"),
-                    Action.Render[State](
-                      state.copy(
-                        phase = GamePhase.Endgame(
-                          winner = winner,
-                          points = points.getOrElse(winner, 0) 
+                  
+                  case Move.Resign =>
+                    println(s"Player $turn resigned")
+                    //equality TODO
+                    val winner = if turn == PlayerColor.Black then PlayerColor.White else PlayerColor.Black
+                    val points = calculatePoints(state.board, state.settings.get, state.players.get)
+                    val newState = state.copy(
+                          phase = GamePhase.Endgame(
+                            winner = winner,
+                            points = points.getOrElse(winner, 0) 
+                          )
+                        )
+                    List(
+                      Action.Alert(s"${turn.toString()} resigned! ${winner.toString()} wins!"),
+                      Action.Render[State](
+                        newState
                       )
                     )
-                    )
-                  )
-                
-                case Move.NoMove =>
-                  List(Action.Alert("Invalid move: NoMove"))
+                  
+                  case Move.NoMove =>
+                    List(Action.Alert("Invalid move: NoMove"))
             
             case _ =>
               List(Action.Alert("Game is not in playing phase!"))
@@ -498,41 +511,41 @@ class Logic extends server.StateMachine[Event, State, View]:
                 case MarkingMove.markStone(stoneMarked) =>
                   if coolDown then
                     List(Action.Alert("You are in cooldown period, cannot mark stones now!"))
-
-                  val chainMarked = getChainFromStone(stoneMarked, state.board)
-                  if chainMarked.isEmpty then
-                    List(Action.Alert("No stone found at the specified coordinates!"))
-                  
-                  val newDeadChains = 
-                    if deadCurrent.exists(chain => chain == chainMarked) then
-                      deadCurrent.filterNot(chain => chain == chainMarked)
+                  else
+                    val chainMarked = getChainFromStone(stoneMarked, state.board)
+                    if chainMarked.isEmpty then
+                      List(Action.Alert("No stone found at the specified coordinates!"))
                     else
-                      deadCurrent :+ chainMarked
-                  
-                  List(
-                    Action.Alert(s"Marked a chain of ${chainMarked.size} stones as alive/dead."),
-                    Action.Render[State](
-                      state.copy(
-                        phase = GamePhase.ChoosingAliveOrDead(
-                          coolDown = true,
-                          deadCurrent = newDeadChains,
-                          agreeingPlayers = Seq(),
-                          turnBeforeMarking = turnBeforeMarking
-                        )
-                      ),
-                    ),
-                    Action.Pause(2000),
-                    Action.Render[State](
-                      state.copy(
-                        phase = GamePhase.ChoosingAliveOrDead(
-                          coolDown = false,
-                          deadCurrent = newDeadChains,
-                          agreeingPlayers = Seq(),
-                          turnBeforeMarking = turnBeforeMarking
+                      val newDeadChains = 
+                        if deadCurrent.exists(chain => chain == chainMarked) then
+                          deadCurrent.filterNot(chain => chain == chainMarked)
+                        else
+                          deadCurrent :+ chainMarked
+                      
+                      List(
+                        Action.Alert(s"Marked a chain of ${chainMarked.size} stones as alive/dead."),
+                        Action.Render[State](
+                          state.copy(
+                            phase = GamePhase.ChoosingAliveOrDead(
+                              coolDown = true,
+                              deadCurrent = newDeadChains,
+                              agreeingPlayers = Seq(),
+                              turnBeforeMarking = turnBeforeMarking
+                            )
+                          ),
+                        ),
+                        Action.Pause(2000),
+                        Action.Render[State](
+                          state.copy(
+                            phase = GamePhase.ChoosingAliveOrDead(
+                              coolDown = false,
+                              deadCurrent = newDeadChains,
+                              agreeingPlayers = Seq(),
+                              turnBeforeMarking = turnBeforeMarking
+                            )
+                          )
                         )
                       )
-                    )
-                  )
                     
               
             
@@ -542,17 +555,17 @@ class Logic extends server.StateMachine[Event, State, View]:
         case Event.playAgain =>
           if state.phase != GamePhase.Endgame then
             List(Action.Alert("Game is not over yet!"))
-
-          List(
-            Action.Render[State](
-              State(
-                state.users,
-                None,
-                settings = None,
-                phase = GamePhase.BeforeGameForm,
-                board = Nil
+          else
+            List(
+              Action.Render[State](
+                State(
+                  state.users,
+                  None,
+                  settings = None,
+                  phase = GamePhase.BeforeGameForm,
+                  board = Nil
+                )
               )
             )
-          )
-    }
+    
     
