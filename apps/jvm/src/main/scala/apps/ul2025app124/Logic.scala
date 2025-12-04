@@ -249,15 +249,15 @@ class Logic extends server.StateMachine[Event, State, View]:
                 PlayerScore(
                 p1.userId,
                 p1.capturedStones,
-                (points(p1.color) - p1.capturedStones - (if p1.color == PlayerColor.Black then state.settings.get.komi else 0)).toInt,
-                points(p1.color).toInt, // TODO !!!!!!! DOUBLUE DOUBLE DOUBLEUI
+                (points.getOrElse(p1.color, 0.0) - p1.capturedStones - (if p1.color == PlayerColor.Black then state.settings.get.komi else 0)).toInt,
+                points.getOrElse(p1.color,0.0).toInt, // TODO !!!!!!! DOUBLUE DOUBLE DOUBLEUI
                 p1.color
               ),
               PlayerScore(
                 p2.userId,
                 p2.capturedStones,
-                (points(p2.color) - p2.capturedStones - (if p2.color == PlayerColor.Black then state.settings.get.komi else 0)).toInt,
-                points(p2.color).toInt,// TODO !!!!!!! DOUBLUE DOUBLE DOUBLEUI
+                (points.getOrElse(p2.color,0.0) - p2.capturedStones - (if p2.color == PlayerColor.Black then state.settings.get.komi else 0)).toInt,
+                points.getOrElse(p2.color, 0.0).toInt,// TODO !!!!!!! DOUBLUE DOUBLE DOUBLEUI
                 p2.color
               )
             )
@@ -421,12 +421,14 @@ class Logic extends server.StateMachine[Event, State, View]:
                     //equality TODO
                     val winner = if turn == PlayerColor.Black then PlayerColor.White else PlayerColor.Black
                     val points = calculatePoints(state.board, state.settings.get, state.players.get)
+                    println(s"Points at resignation: $points")
                     val newState = state.copy(
                           phase = GamePhase.Endgame(
                             winner = winner,
                             points = points.getOrElse(winner, 0) 
                           )
                         )
+                    println(s"New state after resignation: $newState")
                     List(
                       Action.Alert(s"${turn.toString()} resigned! ${winner.toString()} wins!"),
                       Action.Render[State](
