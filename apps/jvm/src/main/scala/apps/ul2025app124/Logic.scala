@@ -370,7 +370,7 @@ class Logic extends server.StateMachine[Event, State, View]:
                         )
                         println(s"Move played at (${stone.coordinates.x}, ${stone.coordinates.y}) by $turn")
                         List(
-                          //Action.Alert(s"${turn.toString()} played at (${stone.coordinates.x}, ${stone.coordinates.y})"),
+                          
                           Action.Render[State](
                             state.copy(
                               phase = GamePhase.Playing(
@@ -379,8 +379,8 @@ class Logic extends server.StateMachine[Event, State, View]:
                               ),
                               board = afterMove.get._1,
                               players = Some(
-                                  players(1),
-                                  players(2)
+                                  players(0),
+                                  players(1)
                             )
                           )
                           ))
