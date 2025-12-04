@@ -26,35 +26,129 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
         div(
             style := "position: absolute; top: 20vh; left: 0; width: 100vw; height: 80vh; margin: 0; padding: 0;",
             view match
-                case View.Playing(state) =>
-                    hsplit(
-                        0.7,
-                        centerContent(makeBoard(state)),
-                        centerPadding("0px", "0px", "0px", "40px")(
-                            vbox(
-                                makeCard(state.viewingPlayer, state.playerThatMustPlay, true),
-                                makeCard(state.otherPlayer, state.playerThatMustPlay, false),
-                                centerContent(
-                                    hbox(
-                                        centerPadding("0px", "10px", "0px", "10px")(
-                                        niceButton("Pass", () => {
-                                            dom.console.log(s"Clicked pass")
-                                            sendEvent(Event.Playing(Move.Pass))
-                                        })
-                                        ),
-                                        centerPadding("0px", "10px", "0px", "10px")(
-                                        niceButton("Resign", () => {
-                                            dom.console.log(s"Clicked resign")
-                                            sendEvent(Event.Playing(Move.Resign))
-                                        })
-                                        )
-                                    )
-                                )
+                case View.Playing(state) => renderPLaying(state)
+                case View.CreatingGame(isGameCreator) => renderCreatingGame(isGameCreator)
+                case View.SelectingDeadStones(state) => h1("State SelectingDeadStones not implemented yet")
+                case View.GameFinished(state) => h1("State GameFinished not implemented yet")
+        )
+
+    def renderPLaying(state: PlayingView) =
+        hsplit(
+            0.7,
+            centerContent(makeBoard(state)),
+            centerPadding("0px", "0px", "0px", "40px")(
+                vbox(
+                    makeCard(state.viewingPlayer, state.playerThatMustPlay, true),
+                    makeCard(state.otherPlayer, state.playerThatMustPlay, false),
+                    centerContent(
+                        hbox(
+                            centerPadding("0px", "10px", "0px", "10px")(
+                            niceButton("Pass", () => {
+                                dom.console.log(s"Clicked pass")
+                                sendEvent(Event.Playing(Move.Pass))
+                            })
+                            ),
+                            centerPadding("0px", "10px", "0px", "10px")(
+                            niceButton("Resign", () => {
+                                dom.console.log(s"Clicked resign")
+                                sendEvent(Event.Playing(Move.Resign))
+                            })
                             )
                         )
                     )
-                case _ => ???
+                )
+            )
         )
+
+    def renderCreatingGame(isGameCreator: Boolean) =
+        if !isGameCreator then 
+            h1("Waiting for other player to create game")
+        else
+            centerPadding("40px", "40px", "40px", "40px"):
+                vbox(
+                    panel(
+                        vbox(
+                            hSplitFill(
+                                "50px",
+                                label(`for` := "width", "Width:"),
+                                input(id := "width", `type` := "number", value := "9", min := "5", max := "50")
+                            ),
+                            hSplitFill(
+                                "50px",
+                                label(`for` := "height", "Height:"),
+                                input(id := "height", `type` := "number", value := "9", min := "5", max := "50")
+                            ),
+                            hSplitFill(
+                                "50px",
+                                label(`for` := "mode", "Game Mode:"),
+                                select(id := "mode",
+                                    option(value := "normal", "Normal"),
+                                    option(value := "fog", "Fog of War")
+                                ),
+                            ),
+                            hSplitFill(
+                                "50px",
+                                label(`for` := "color", "I play as:"),
+                                select(id := "color",
+                                    option(value := "black", "Black"),
+                                    option(value := "white", "White")
+                                ),
+                            ),
+                            hSplitFill(
+                                "50px",
+                                label(`for` := "handicap", "Handicap (number of stones, in favor of black):"),
+                                input(id := "handicap", `type` := "number", value := "0", min := "0", max := "50")
+                            ),
+                            hSplitFill(
+                                "50px",
+                                label(`for` := "komi", "Komi:"),
+                                input(
+                                    id := "komi",
+                                    `type` := "number",
+                                    step := "0.5",
+                                    value := "6.5",
+                                )
+                            ),
+                        )
+                    ),
+                    limitedBox("400px", "50px"):
+                        niceButton("Start game", { () =>
+                            val width: Int = dom.document.getElementById("width").asInstanceOf[dom.html.Input].value.toInt
+                            val height: Int = dom.document.getElementById("height").asInstanceOf[dom.html.Input].value.toInt
+                            val komi: Double = dom.document.getElementById("komi").asInstanceOf[dom.html.Input].value.toDouble
+                            val handicap: Int = dom.document.getElementById("handicap").asInstanceOf[dom.html.Input].value.toInt
+                            val mode: GameMode = dom.document.getElementById("mode").asInstanceOf[dom.html.Select].value match
+                                case "normal" => GameMode.Normal
+                                case "fog" => GameMode.FogOfWar
+                            val wantsToBeColor: PlayerColor =  dom.document.getElementById("color").asInstanceOf[dom.html.Select].value match
+                                case "black" => PlayerColor.Black
+                                case "white" => PlayerColor.White
+
+                            dom.console.log("=== Game Settings Submitted ===")
+                            dom.console.log(s"Width: $width")
+                            dom.console.log(s"Height: $height")
+                            dom.console.log(s"Komi: $komi")
+                            dom.console.log(s"Handicap: $handicap")
+                            dom.console.log(s"Mode: $mode")
+                            dom.console.log(s"Preferred Color: $wantsToBeColor")
+                            dom.console.log("==============================")
+
+                            sendEvent(
+                                Event.FormComplete(
+                                    handicap,
+                                    komi = komi, 
+                                    GameSettings(
+                                        width,
+                                        height,
+                                        mode,
+                                        komi
+                                    ), 
+                                    wantsToBeColor = wantsToBeColor
+                                )
+                            )
+                        })
+                )
+
 
     def makeBoard(state: PlayingView) =
         val width = state.settings.width
@@ -162,6 +256,21 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
             )
         )
 
+    def panel(content: Frag): Frag =
+        div(
+            cls := "panel",
+            style := """
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            padding: 24px;
+            max-width: 600px;
+            width: 90%;
+            margin: 0 auto;
+            """,
+            centerContent(content)
+        )
+
     def niceButton(text: String, onClick: () => Unit): Frag = 
     button(
         style := """
@@ -223,6 +332,30 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
         div(
             style := s"padding: $top $right $bottom $left; display: flex; justify-content: center; align-items: center; width: 100%; height: 100%;",
             inner
+        )
+
+    def hSplitFill(height: String, left: Frag, right: Frag): Frag =
+        div(
+            style := s"display: grid; grid-template-columns: auto 1fr auto; width: 100%; height: $height; align-items: center;",
+            
+            div(left),
+            div(),
+            div(right)
+        )
+
+    def limitedBox(maxWidth: String, maxHeight: String)(content: Frag): Frag =
+        div(
+            style := s"""
+            max-width: $maxWidth;
+            max-height: $maxHeight;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0 auto;
+            """,
+            content
         )
 
     override def css: String =
