@@ -53,6 +53,7 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                             )
                         )
                     )
+                case _ => ???
         )
 
     def makeBoard(state: PlayingView) =
