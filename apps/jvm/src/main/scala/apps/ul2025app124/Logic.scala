@@ -136,8 +136,14 @@ def calculatePoints(
       if !occupied.contains(c)
     yield c).toSet
 
-  val territory = scan(emptyCoords, Map.empty)
-  territory.view.mapValues(_.toDouble).toMap
+  val territory = scan(emptyCoords, Map.empty).view.mapValues(_.toDouble).toMap
+  val pointsWithKomi = territory.updated(PlayerColor.White, territory.getOrElse(PlayerColor.White, 0.0) + settings.komi)
+  .updated(PlayerColor.Black, territory.getOrElse(PlayerColor.Black, 0.0))
+  List(players._1, players._2).map(p => p.color match
+    case PlayerColor.Black => PlayerColor.Black -> (p.capturedStones + pointsWithKomi.getOrElse(PlayerColor.Black, 0.0))
+    case PlayerColor.White => PlayerColor.White -> (p.capturedStones + pointsWithKomi.getOrElse(PlayerColor.White, 0.0))
+  ).toMap
+
 
 def boardWithRandomPenaltyStones(
     width: Int,
@@ -379,10 +385,10 @@ class Logic extends server.StateMachine[Event, State, View]:
                         List(Action.Alert("Invalid move!"))
                       else
                         val nextTurn = if turn == PlayerColor.Black then PlayerColor.White else PlayerColor.Black
-
-                        players.map(p => 
-                          if p.color == turn then
+                        val nextPlayers = players.map(p => 
+                          if p.color == turn then {
                             p.copy(capturedStones = p.capturedStones + afterMove.get._2)
+                          }
                           else p
                         )
                         println(s"Move played at (${stone.coordinates.x}, ${stone.coordinates.y}) by $turn")
@@ -396,8 +402,8 @@ class Logic extends server.StateMachine[Event, State, View]:
                               ),
                               board = afterMove.get._1,
                               players = Some(
-                                  players(0),
-                                  players(1)
+                                  nextPlayers(0),
+                                  nextPlayers(1)
                             )
                           )
                           ))
@@ -505,10 +511,8 @@ class Logic extends server.StateMachine[Event, State, View]:
                         case PlayerColor.Black => p.copy(capturedStones = pointsMap.getOrElse(PlayerColor.White, 0) + p.capturedStones)
                         case PlayerColor.White => p.copy(capturedStones = pointsMap.getOrElse(PlayerColor.Black, 0) + p.capturedStones)
                     )
-                    val pointsFromTerritory = calculatePoints(newBoard, state.settings.get, state.players.get)
-                    val points = pointsFromTerritory
-                      .updated(PlayerColor.White, pointsFromTerritory.getOrElse(PlayerColor.White, 0.0) + state.settings.get.komi)
-                      .updated(PlayerColor.Black, pointsFromTerritory.getOrElse(PlayerColor.White, 0.0))
+                    val points = calculatePoints(newBoard, state.settings.get, (players.head, players.tail.head))
+                  
                     val (winnerColor, winnerPoints) =
                       if points.getOrElse(PlayerColor.Black, 0.0) > points.getOrElse(PlayerColor.White, 0.0) then
                         (PlayerColor.Black, points.getOrElse(PlayerColor.Black, 0.0))
