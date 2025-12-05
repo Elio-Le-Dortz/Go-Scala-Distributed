@@ -299,23 +299,25 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                     
 
     def makeBoard(width: Int, height: Int)(onClick: (x: Int, y: Int) => Unit, stackMaker: (x: Int, y: Int) => Frag) =
-        div(
-            style := s"""  height: 90%; aspect-ratio: $width / $height; background-color: gold; 
-            position: relative; display: flex; justify-content: center; align-items: center;""",
-            
-            div(
-            style := s"display: grid; grid-template-columns: repeat($width, 1fr); grid-template-rows: repeat($height, 1fr); width: 100%; aspect-ratio: $width / $height; gap: 0px;",
+        val tallStyle = s"height: 90%; aspect-ratio: $width / $height;"
+        val wideStyle = s"width: 90%; aspect-ratio: $width / $height;"
 
-            for 
-                y <- 0 until height
-                x <- 0 until width
-            yield
-                div(
-                    onclick := { () => 
-                        onClick(x, y)
-                    },
-                    stackMaker(x, y)
-                )
+        div(
+            cls := "board",
+            style := (if width.toDouble/height > 25/13 then wideStyle else tallStyle),
+            div(
+                style := s"display: grid; grid-template-columns: repeat($width, 1fr); grid-template-rows: repeat($height, 1fr); width: 100%; aspect-ratio: $width / $height; gap: 0px;",
+
+                for 
+                    y <- 0 until height
+                    x <- 0 until width
+                yield
+                    div(
+                        onclick := { () => 
+                            onClick(x, y)
+                        },
+                        stackMaker(x, y)
+                    )
             )
         )
 
@@ -658,6 +660,15 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
         |  width: 100%;
         |  border-radius: 20px;
         |}
+        |
+        |.board {
+        |  background-color: gold; 
+        |  position: relative; 
+        |  display: flex; 
+        |  justify-content: center; 
+        |  align-items: center;
+        |}
+        |
         |
         |.mask {
         |  background: rgba(0, 0, 0, 0.4);
