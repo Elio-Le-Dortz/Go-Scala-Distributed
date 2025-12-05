@@ -593,19 +593,20 @@ class Logic extends server.StateMachine[Event, State, View]:
               List(Action.Alert("Game is not in alive/dead marking phase!"))
 
         case Event.playAgain =>
-          if state.phase != GamePhase.Endgame then
-            List(Action.Alert("Game is not over yet!"))
-          else
-            List(
-              Action.Render[State](
-                State(
-                  state.users,
-                  None,
-                  settings = None,
-                  phase = GamePhase.BeforeGameForm,
-                  board = Nil
+          state.phase match
+            case GamePhase.Endgame(winner, points) =>
+              List(
+                Action.Render[State](
+                  State(
+                    state.users,
+                    None,
+                    settings = None,
+                    phase = GamePhase.BeforeGameForm,
+                    board = Nil
+                  )
                 )
               )
-            )
+            case _ =>
+              List(Action.Alert("Game is not in endgame phase!"))
     
     
