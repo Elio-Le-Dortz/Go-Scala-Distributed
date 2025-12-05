@@ -244,7 +244,11 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
             else 
                 stack(
                     drawIntersection(x, y, width, height),
-                    div(cls := "mask"),
+                    img(
+                        cls := "intersection",
+                        src := s"/static/fog.png",
+                        alt := "fog",
+                    ),
                 )
 
     def selectingViewStack(state: SelectingStonesView): (x: Int, y: Int) => Frag =
