@@ -501,14 +501,16 @@ class Logic extends server.StateMachine[Event, State, View]:
                   else
                     // Second player agrees, finish marking
                     val (newBoard, pointsMap) = removeDeadCurrents(state.board, deadCurrent)
-                    val players = List(state.players.get._1, state.players.get._2)
-                    players.map(p => 
+                    val players = List(state.players.get._1, state.players.get._2).map(p => 
                       p.color match
                         case PlayerColor.Black => p.copy(capturedStones = pointsMap.getOrElse(PlayerColor.White, 0) + p.capturedStones)
                         case PlayerColor.White => p.copy(capturedStones = pointsMap.getOrElse(PlayerColor.Black, 0) + p.capturedStones)
                     )
-                    val points = calculatePoints(newBoard, state.settings.get, state.players.get)
-                    val (winnerColor, winnerPoints) = 
+                    val pointsFromTerritory = calculatePoints(newBoard, state.settings.get, state.players.get)
+                    val points = pointsFromTerritory
+                      .updated(PlayerColor.White, pointsFromTerritory.getOrElse(PlayerColor.White, 0.0) + state.settings.get.komi)
+                      .updated(PlayerColor.Black, pointsFromTerritory.getOrElse(PlayerColor.White, 0.0))
+                    val (winnerColor, winnerPoints) =
                       if points.getOrElse(PlayerColor.Black, 0.0) > points.getOrElse(PlayerColor.White, 0.0) then
                         (PlayerColor.Black, points.getOrElse(PlayerColor.Black, 0.0))
                       else
