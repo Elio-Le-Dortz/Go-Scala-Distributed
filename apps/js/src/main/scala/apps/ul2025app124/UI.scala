@@ -231,12 +231,21 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
         val width = state.settings.width
         val height = state.settings.height
         val stones: Map[Coordinates, PlayerColor] = state.stones.map(s => (s.coordinates, s.owner)).toMap
+        val hidden: Set[Coordinates] = state.hiddenTerritory.getOrElse(Seq.empty).toSet
         (x, y) =>
-            stack(
-                drawIntersection(x, y, width, height),
-                playingDrawStone(stones, x, y),
-                drawLastMove(state.lastPlayedMove, x, y)
-            )
+            val shouldShow: Boolean = state.settings.gameMode == GameMode.Normal 
+                || !hidden.contains(Coordinates(x, y))
+            if shouldShow then
+                stack(
+                    drawIntersection(x, y, width, height),
+                    drawStone(stones, x, y),
+                    drawLastMove(state.lastPlayedMove, x, y),
+                )
+            else 
+                stack(
+                    drawIntersection(x, y, width, height),
+                    div(cls := "mask"),
+                )
 
     def selectingViewStack(state: SelectingStonesView): (x: Int, y: Int) => Frag =
         // currying to compute the map only once
@@ -258,7 +267,7 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
         (x, y) =>
             stack(
                 drawIntersection(x, y, width, height),
-                playingDrawStone(stones, x, y),
+                drawStone(stones, x, y),
             )
 
     def playingViewOnClick(state: PlayingView): (x: Int, y: Int) => Unit = 
@@ -329,7 +338,7 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                 style := s"transform: rotate(${angle}deg);",
             )
 
-    def playingDrawStone(stones: Map[Coordinates, PlayerColor], x: Int, y: Int): Frag =
+    def drawStone(stones: Map[Coordinates, PlayerColor], x: Int, y: Int): Frag =
         stones.get(Coordinates(x, y)) match
             case Some(color) => 
                 val image: String = color match
@@ -376,6 +385,7 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                     )
                 else div()
             case _ => div()
+
 
     def makeCardPlaying(player: Player, playerThatMustPlay: PlayerColor, isTopCard: Boolean): Frag = 
         val (color, textColor): (String, String) = player.color match
@@ -636,14 +646,18 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
         |  background: linear-gradient(to right, #000000 0%, #474747 78%, #5E5E5E 100%);
         |  border: 3px solid white;
         |  width: 100%;
-        |  aspect-ratio: 3 / 1;
         |  border-radius: 20px;
         |}
         |.whitecard {
         |  background: linear-gradient(to right, #FFFFFF 0%, #B7B7B7 100%, #5E5E5E 100%);
         |  border: 3px solid black;
         |  width: 100%;
-        |  aspect-ratio: 3 / 1;
         |  border-radius: 20px;
+        |}
+        |
+        |.mask {
+        |  background: rgba(0, 0, 0, 0.4);
+        |  width: 100%;
+        |  height: 100%;
         |}
         |""".stripMargin
