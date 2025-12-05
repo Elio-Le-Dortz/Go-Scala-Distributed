@@ -211,20 +211,41 @@ class Logic extends server.StateMachine[Event, State, View]:
             else (p2, p1)
           case _ => throw new Exception("Both players must be present in Playing phase")
         
-        val hiddenTerritory = state.settings.get.gameMode match
+        def isVisible(x:Int, y:Int):Boolean = state.settings.get.gameMode match
           case GameMode.FogOfWar => 
-            // In Fog of War mode, hide stones that are not visible to the viewing player
-            // For now, return None - implement visibility logic later if needed
-            None
-          case GameMode.Normal => None
+            state.board.exists(stone => math.abs(stone.coordinates.x - x) <= 1 && math.abs(stone.coordinates.y - y) <= 1 && stone.owner == viewingPlayer.color )
+          case GameMode.Normal => 
+            true
+
+        val hiddenTerritory = 
+          if state.settings.get.gameMode == GameMode.Normal then None
+          else 
+            Some(
+              for
+                x <- 0 until state.settings.get.width
+                y <- 0 until state.settings.get.height
+                if !isVisible(x, y)
+              yield Coordinates(x, y) 
+            )
+            
+        val lastMoveToShow = lastMove match
+          case Move.NoMove => Move.NoMove
+          case Move.Pass => Move.Pass
+          case Move.Resign => Move.Resign
+          case Move.PlayStone(stone) =>
+            if isVisible(stone.coordinates.x, stone.coordinates.y) then
+              Move.PlayStone(stone)
+            else
+              Move.NoMove // Hide
         
         View.Playing(PlayingView(
           settings = state.settings.get,
           viewingPlayer = viewingPlayer,
           otherPlayer = otherPlayer,
           playerThatMustPlay = turn,
-          stones = state.board,
-          lastPlayedMove = lastMove,
+          stones = state.board.filter(stone => isVisible(stone.coordinates.x, stone.coordinates.y)),
+          lastPlayedMove = lastMoveToShow
+            ,
           hiddenTerritory = hiddenTerritory
         ))
       
@@ -338,7 +359,6 @@ class Logic extends server.StateMachine[Event, State, View]:
             )
 
             List(
-              Action.Alert("Game started!"),
               Action.Render[State](
                 State(
                   state.users,

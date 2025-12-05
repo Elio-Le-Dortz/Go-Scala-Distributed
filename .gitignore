@@ -50,3 +50,6 @@ main.js.map
 
 # Other
 sbt-launch.jar
+
+#worksheet
+apps/jvm/src/main/scala/apps/ul2025app124/tests.worksheet.sc
