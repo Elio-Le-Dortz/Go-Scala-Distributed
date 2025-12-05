@@ -146,11 +146,26 @@ def boardWithRandomPenaltyStones(
 ): BoardState =
   val rand = new Random()
   
-  for _ <- 1 to penalty yield
-    val x = rand.nextInt(width)
-    val y = rand.nextInt(height)
-    val owner = PlayerColor.Black // All penalty stones are black
-    Stone(Coordinates(x, y), owner)
+  val totalpositions = width * height
+  var toPlace = penalty
+  
+  var stones : List[Stone] = List()
+
+  var y = 0
+  while y < height do
+    var x = 0
+    while x < width do
+      val restPositions = totalpositions - (y * width + x)
+      val prob = toPlace.toDouble / restPositions.toDouble
+      if rand.nextDouble() < prob then
+        stones = Stone(Coordinates(x, y), PlayerColor.Black ) :: stones
+        toPlace -= 1
+      x += 1
+    y += 1
+  
+  stones
+  
+  
 
 class Logic extends server.StateMachine[Event, State, View]:
 
@@ -287,6 +302,8 @@ class Logic extends server.StateMachine[Event, State, View]:
           else
           if gameSettings.width <=0 || gameSettings.height <=0 then
             List(Action.Alert("Board dimensions must be positive!"))
+          else if komi == komi.toInt then
+            List(Action.Alert("Komi must not be a integer (e.g., 6.5, 7.5)!"))
           else
             val settings = GameSettings(
               width = gameSettings.width,
