@@ -291,14 +291,14 @@ class Logic extends server.StateMachine[Event, State, View]:
                 PlayerScore(
                 p1.userId,
                 p1.capturedStones,
-                (points.getOrElse(p1.color, 0.0) - p1.capturedStones - (if p1.color == PlayerColor.Black then state.settings.get.komi else 0)).toInt,
+                (points.getOrElse(p1.color, 0.0) - p1.capturedStones - (if p1.color == PlayerColor.White then state.settings.get.komi else 0)).toInt,
                 points.getOrElse(p1.color,0.0).toInt, // TODO !!!!!!! DOUBLUE DOUBLE DOUBLEUI
                 p1.color
               ),
               PlayerScore(
                 p2.userId,
                 p2.capturedStones,
-                (points.getOrElse(p2.color,0.0) - p2.capturedStones - (if p2.color == PlayerColor.Black then state.settings.get.komi else 0)).toInt,
+                (points.getOrElse(p2.color,0.0) - p2.capturedStones - (if p2.color == PlayerColor.White then state.settings.get.komi else 0)).toInt,
                 points.getOrElse(p2.color, 0.0).toInt,// TODO !!!!!!! DOUBLUE DOUBLE DOUBLEUI
                 p2.color
               )
