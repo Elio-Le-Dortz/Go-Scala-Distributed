@@ -132,7 +132,7 @@ enum GamePhase:
     
     case Playing(
         lastMove : Move,
-        
+        lastState : Option[BoardState],
         
         turn: PlayerColor
     )

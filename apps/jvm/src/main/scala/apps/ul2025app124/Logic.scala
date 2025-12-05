@@ -204,7 +204,7 @@ class Logic extends server.StateMachine[Event, State, View]:
         println(s"Projecting BeforeGameForm view to user $userId: $tosend")
         tosend
       
-      case GamePhase.Playing(lastMove, turn) =>
+      case GamePhase.Playing(lastMove, lastState, turn) =>
         val (viewingPlayer, otherPlayer) = state.players match
           case Some(p1,p2) =>
             if p1.userId == userId then (p1, p2)
@@ -366,6 +366,7 @@ class Logic extends server.StateMachine[Event, State, View]:
                   Some(settings),
                   phase = GamePhase.Playing(
                     lastMove = Move.NoMove,
+                    lastState = None,
                     turn = PlayerColor.Black
                   ),
                   board = board
@@ -376,7 +377,7 @@ class Logic extends server.StateMachine[Event, State, View]:
         case Event.Playing(move) => 
   
           state.phase match
-            case GamePhase.Playing(lastMove, turn) =>
+            case GamePhase.Playing(lastMove, lastState, turn) =>
               println("Processing move in Playing phase")
               val players = List(state.players.get._1, state.players.get._2)
               
@@ -403,6 +404,8 @@ class Logic extends server.StateMachine[Event, State, View]:
                       if afterMove.isEmpty then
                         println(s"Move at (${stone.coordinates.x}, ${stone.coordinates.y}) is invalid (suicide)")
                         List(Action.Alert("Invalid move!"))
+                      else if !lastState.isEmpty && afterMove.get._1.toSet == lastState.get.toSet  then 
+                        List(Action.Alert("Invalid move : Ko!"))
                       else
                         val nextTurn = if turn == PlayerColor.Black then PlayerColor.White else PlayerColor.Black
                         val nextPlayers = players.map(p => 
@@ -411,13 +414,16 @@ class Logic extends server.StateMachine[Event, State, View]:
                           }
                           else p
                         )
-                        println(s"Move played at (${stone.coordinates.x}, ${stone.coordinates.y}) by $turn")
+
+                        println("last state : " + lastState.toString())
+                        println("new State : " + afterMove.get._1.toString() )
                         List(
                           
                           Action.Render[State](
                             state.copy(
                               phase = GamePhase.Playing(
                                 lastMove = move,
+                                lastState = Some(state.board),
                                 turn = nextTurn
                               ),
                               board = afterMove.get._1,
@@ -453,6 +459,7 @@ class Logic extends server.StateMachine[Event, State, View]:
                           state.copy(
                             phase = GamePhase.Playing(
                               lastMove = move,
+                              lastState = None,
                               turn = nextTurn
                             )
                           )
@@ -499,6 +506,7 @@ class Logic extends server.StateMachine[Event, State, View]:
                       state.copy(
                         phase = GamePhase.Playing(
                           lastMove = Move.NoMove,
+                          lastState = None,
                           turn = turnBeforeMarking // Or determine whose turn it was before marking
                         ),
                         board = state.board // Reset board to state before marking
