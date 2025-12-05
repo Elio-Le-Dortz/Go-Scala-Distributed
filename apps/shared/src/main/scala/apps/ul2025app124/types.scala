@@ -56,7 +56,7 @@ case class PlayerScore(
     userId: UserId,
     capturedStones: Int,
     territory: Int,
-    totalScore: Int,
+    totalScore: Double,
     color: PlayerColor
 )
 
