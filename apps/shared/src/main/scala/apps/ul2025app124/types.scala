@@ -1,6 +1,7 @@
 package apps.ul2025app124
 
 import cs214.webapp.UserId
+import java.time.LocalDateTime
 
 enum View:
     case Playing(state: PlayingView)
@@ -136,7 +137,7 @@ enum GamePhase:
         turn: PlayerColor
     )
     case ChoosingAliveOrDead(
-        coolDown : Boolean,
+        moveAvailable : LocalDateTime,
         deadCurrent : Seq[Set[Stone]],
         agreeingPlayers : Seq[UserId],
         turnBeforeMarking : PlayerColor

@@ -413,7 +413,7 @@ class Logic extends server.StateMachine[Event, State, View]:
                         Action.Render[State](
                           state.copy(
                             phase = GamePhase.ChoosingAliveOrDead(
-                              coolDown = false,
+                              moveAvailable = java.time.LocalDateTime.now(),
                               deadCurrent = Nil,
                               agreeingPlayers = Seq(),
                               turnBeforeMarking = nextTurn
@@ -463,12 +463,12 @@ class Logic extends server.StateMachine[Event, State, View]:
         case Event.markingAliveOrDead(markingMove) =>
           
           state.phase match
-            case GamePhase.ChoosingAliveOrDead(coolDown, deadCurrent, agreeing, turnBeforeMarking) =>
+            case GamePhase.ChoosingAliveOrDead(moveAvailable, deadCurrent, agreeing, turnBeforeMarking) =>
               markingMove match
                 case MarkingMove.Disagree =>
                   // A player disagrees with the current marking
                   List(
-                    Action.Alert("You have disagreed with the current marking. Resuming game from before marking."),
+                    Action.Alert(s"${userId} disagreed with the current marking. Resuming game from before marking."),
                     Action.Render[State](
                       state.copy(
                         phase = GamePhase.Playing(
@@ -486,11 +486,10 @@ class Logic extends server.StateMachine[Event, State, View]:
                     )
                   else if agreeing.isEmpty then
                     List(
-                      Action.Alert("You have marked the game as finished."),
                       Action.Render[State](
                         state.copy(
                           phase = GamePhase.ChoosingAliveOrDead(
-                            coolDown = false,
+                            moveAvailable = moveAvailable,
                             deadCurrent = deadCurrent,
                             agreeingPlayers = agreeing :+ userId,
                             turnBeforeMarking = turnBeforeMarking
@@ -530,12 +529,12 @@ class Logic extends server.StateMachine[Event, State, View]:
                     )
                   
                 case MarkingMove.markStone(stoneMarked) =>
-                  if coolDown then
-                    List(Action.Alert("You are in cooldown period, cannot mark stones now!"))
+                  if java.time.LocalDateTime.now().compareTo(moveAvailable) <= 0  then
+                    List(/*Action.Alert("You are in cooldown period, cannot mark stones now!")*/)
                   else
                     val chainMarked = getChainFromStone(stoneMarked, state.board)
                     if chainMarked.isEmpty then
-                      List(Action.Alert("No stone found at the specified coordinates!"))
+                      List(/*Action.Alert("No stone found at the specified coordinates!")*/)
                     else
                       val newDeadChains = 
                         if deadCurrent.exists(chain => chain == chainMarked) then
@@ -544,22 +543,10 @@ class Logic extends server.StateMachine[Event, State, View]:
                           deadCurrent :+ chainMarked
                       
                       List(
-                        Action.Alert(s"Marked a chain of ${chainMarked.size} stones as alive/dead."),
                         Action.Render[State](
                           state.copy(
                             phase = GamePhase.ChoosingAliveOrDead(
-                              coolDown = true,
-                              deadCurrent = newDeadChains,
-                              agreeingPlayers = Seq(),
-                              turnBeforeMarking = turnBeforeMarking
-                            )
-                          ),
-                        ),
-                        Action.Pause(2000),
-                        Action.Render[State](
-                          state.copy(
-                            phase = GamePhase.ChoosingAliveOrDead(
-                              coolDown = false,
+                              moveAvailable = java.time.LocalDateTime.now().plusSeconds(2),
                               deadCurrent = newDeadChains,
                               agreeingPlayers = Seq(),
                               turnBeforeMarking = turnBeforeMarking
