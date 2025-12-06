@@ -9,8 +9,18 @@ import cs214.webapp.Action
 
 import scala.util.Random
 
-
+/**
+ * Object containing the pure functional game rules for Go.
+ * This includes logic for capturing stones, checking liberties, scoring, and board setup.
+ */
 object GoRules:
+  /**
+   * Finds the connected chain of stones of the same color starting from a specific stone.
+   *
+   * @param stoneMarked The starting stone.
+   * @param board The current state of the board.
+   * @return A set of stones belonging to the same chain.
+   */
   def getChainFromStone(stoneMarked: Stone, board: BoardState): Set[Stone] = 
     val stoneAtCoord = board.iterator.map(s => s.coordinates -> s).toMap
     stoneAtCoord.get(stoneMarked.coordinates) match
@@ -37,6 +47,13 @@ object GoRules:
         bfs(List(start), Set.empty, Set.empty)
 
 
+  /**
+   * Removes dead stone chains from the board and counts them as captures.
+   *
+   * @param board The current board state.
+   * @param deadCurrents A sequence of sets of stones marked as dead.
+   * @return A tuple containing the new board state and a map of captured stones per player color.
+   */
   def removeDeadCurrents(
       board: BoardState,
       deadCurrents: Seq[Set[Stone]]
@@ -45,6 +62,16 @@ object GoRules:
 
     (board.filterNot(stone => deadStones.contains(stone)), deadStones.groupBy(_.owner).view.mapValues(_.size).toMap)
 
+  /**
+   * Attempts to play a stone on the board.
+   * Handles capture of opponent stones and checks for suicide and Ko rules (partially).
+   * Note: Full Ko rule check requires history comparison, which is done in the Logic class. IsDead check is performed here.
+   *
+   * @param board The current board state.
+   * @param stone The stone to be played.
+   * @param settings The game settings.
+   * @return Some((newBoard, capturedCount)) if the move is valid, None otherwise (e.g., suicide).
+   */
   def playStone(
       board: BoardState,
       stone: Stone,
@@ -70,6 +97,14 @@ object GoRules:
     if selfDead then None
     else Some(boardAfterOpponentCapture, opponentDeadStones.size)
     
+  /**
+   * Checks if a chain of stones is dead (has no liberties).
+   *
+   * @param chain The chain of stones to check.
+   * @param board The current board state.
+   * @param settings The game settings (for board boundaries).
+   * @return true if the chain has no liberties, false otherwise.
+   */
   def isDead(chain: Set[Stone], board: BoardState, settings: GameSettings): Boolean =
     val occupied = board.map(_.coordinates).toSet
 
@@ -86,6 +121,15 @@ object GoRules:
         }
     !isAlive
 
+  /**
+   * Calculates the territory score for each player using flood filling.
+   * Assumes dead stones have already been removed.
+   *
+   * @param board The final board state.
+   * @param settings The game settings.
+   * @param players The players with their current captured stone counts.
+   * @return A map of total score (captured + territory + komi) for each player color.
+   */
   def calculatePoints(
       board: BoardState,
       settings: GameSettings,
@@ -146,6 +190,16 @@ object GoRules:
     ).toMap
 
 
+  /**
+   * Generates a board with random penalty stones placed.
+   * Note : to fairly select positions at random, the algorithm used is a Knuth's Algorithm S
+   * 
+   *
+   * @param width Board width.
+   * @param height Board height.
+   * @param penalty Number of penalty stones (black stones) to place.
+   * @return A list of stones representing the initial board state.
+   */
   def boardWithRandomPenaltyStones(
       width: Int,
       height: Int,
@@ -173,6 +227,10 @@ object GoRules:
     stones
   
 
+/**
+ * The main game logic state machine for the Go web application.
+ * Manages game state transitions, player interactions, and view projections.
+ */
 class Logic extends server.StateMachine[Event, State, View]:
 
   val appInfo: AppInfo = AppInfo(
@@ -185,6 +243,12 @@ class Logic extends server.StateMachine[Event, State, View]:
   override val wire = ul2025app124.Wire
   
 
+  /**
+   * Initializes the game state.
+   * @param clients The sequence of user IDs connecting to the game.
+   * @return The initial state.
+   * @throws Exception if player count is not exactly 2.
+   */
   override def init(clients: Seq[UserId]): State = 
     if clients.length != 2 then
       throw new Exception("This game requires exactly 2 players to start.")
@@ -196,6 +260,12 @@ class Logic extends server.StateMachine[Event, State, View]:
       Nil
     )
 
+  /**
+   * Projects the game state to a view for a specific user.
+   * @param state The current game state.
+   * @param userId The ID of the user requesting the view.
+   * @return The view state for the user.
+   */
   override def project(state: State)(userId: UserId): View = 
     state.phase match
       case GamePhase.BeforeGameForm => 
@@ -322,6 +392,13 @@ class Logic extends server.StateMachine[Event, State, View]:
         else (p2, p1)
       case _ => throw new Exception("Both players must be present")
 
+  /**
+   * Handles state transitions based on incoming events from users.
+   * @param state The current game state.
+   * @param userId The ID of the user triggering the event.
+   * @param event The event being triggered.
+   * @return A Try containing a sequence of Actions (State updates or Alerts) or a failure.
+   */
   override def transition(state: State)(userId: UserId, event: Event): Try[Seq[Action[State]]] =
     Try:
       event match

@@ -19,7 +19,7 @@ enum View:
 
 
 /**
- * Represents the state of the game board and players during the playing phase.
+ * Represents the view of the state of the game board and players during the playing phase.
  * @param settings The game configuration.
  * @param viewingPlayer The player viewing this state.
  * @param otherPlayer The opponent.
@@ -39,7 +39,7 @@ case class PlayingView(
 )
 
 /**
- * Represents the state during the dead stone selection phase.
+ * Represents the view of the state during the dead stone selection phase.
  * @param settings The game configuration.
  * @param viewingPlayer The player viewing the screen.
  * @param otherPlayer The opponent.
@@ -76,7 +76,6 @@ case class finishedGameView(
  * @param capturedStones Number of stones captured by this player.
  * @param color The color of stones this player plays.
  */
-// this should be renamed somtehing like PlayerPlaying, but it's used elsewhere so I don't want to
 case class Player( 
     userId: UserId,
     capturedStones: Int,
@@ -128,7 +127,7 @@ enum PlayerColor:
  * @param width Board width.
  * @param height Board height.
  * @param gameMode The mode of the game (Normal or FogOfWar).
- * @param komi The compensation points given to White.
+ * @param komi The compensation points given to White. (must be non integer)
  */
 case class GameSettings(
     width: Int,
