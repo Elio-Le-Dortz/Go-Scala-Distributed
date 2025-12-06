@@ -304,7 +304,7 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
 
         div(
             cls := "board",
-            style := (if width.toDouble/height > 25/13 then wideStyle else tallStyle),
+            style := (if width.toDouble/height > 25.0/13.0 then wideStyle else tallStyle),
             div(
                 style := s"display: grid; grid-template-columns: repeat($width, 1fr); grid-template-rows: repeat($height, 1fr); width: 100%; aspect-ratio: $width / $height; gap: 0px;",
 
