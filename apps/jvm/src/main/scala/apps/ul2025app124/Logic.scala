@@ -236,7 +236,7 @@ class Logic extends server.StateMachine[Event, State, View]:
   val appInfo: AppInfo = AppInfo(
     id = "ul2025app124",
     name = "Go",
-    description = "A simple Go webapp",
+    description = "A simple Go webapp implementation supporting 2 players with basic rules. Has two modes: normal and fog of war. Using player decision for dead/alive marking.",
     year = 2025
   )
 
