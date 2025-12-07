@@ -1,5 +1,5 @@
-package apps
-package ul2025app124
+package apps.ul2025app124
+
 
 import cs214.webapp.*
 import ujson.Value
@@ -240,7 +240,7 @@ class Logic extends server.StateMachine[Event, State, View]:
     year = 2025
   )
 
-  override val wire = ul2025app124.Wire
+  override val wire = apps.ul2025app124.Wire
   
 
   /**
