@@ -23,13 +23,18 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
     override val wire: AppWire[Event, View] = Wire
 
     override protected def render(userId: UserId, view: View): Frag =  
-        div(
-            style := "position: absolute; top: 20vh; left: 0; width: 100vw; height: 80vh; margin: 0; padding: 0;",
-            view match
-                case View.Playing(state) => renderPlaying(state)
-                case View.CreatingGame(isGameCreator) => renderCreatingGame(isGameCreator)
-                case View.SelectingDeadStones(state) => renderSelecting(state)
-                case View.GameFinished(state) => renderGameFinished(state)
+        html(
+            head(link(rel := "stylesheet", href := "/static/styles.css")),
+            body(
+                div(
+                    style := "position: absolute; top: 20vh; left: 0; width: 100vw; height: 80vh; margin: 0; padding: 0;",
+                    view match
+                        case View.Playing(state) => renderPlaying(state)
+                        case View.CreatingGame(isGameCreator) => renderCreatingGame(isGameCreator)
+                        case View.SelectingDeadStones(state) => renderSelecting(state)
+                        case View.GameFinished(state) => renderGameFinished(state)
+                )
+            )
         )
 
     def renderPlaying(state: PlayingView) =
@@ -475,30 +480,12 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
     def panel(content: Frag): Frag =
         div(
             cls := "panel",
-            style := """
-            background: white;
-            border-radius: 12px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-            padding: 24px;
-            max-width: 600px;
-            width: 90%;
-            margin: 0 auto;
-            """,
             centerContent(content)
         )
 
     def niceButton(text: String, onClick: () => Unit): Frag = 
     button(
-        style := """
-        background: #f0f0f0;
-        color: #333;
-        border: 2px solid #ccc;
-        border-radius: 8px;
-        padding: 10px 20px;
-        font-size: 16px;
-        cursor: pointer;
-        transition: all 0.2s ease;
-        """,
+        cls := "nicebutton",
         onmouseover := "this.style.background='#e0e0e0'",
         onmouseout := "this.style.background='#f0f0f0'",
         onclick := onClick,
@@ -527,13 +514,13 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
         )
 
     def hsplit(t: Float, left: Frag, right: Frag): Frag = 
-        div(style := "display: flex; width: 100%; height: 100%;")(
+        div(cls := "hsplit")(
             div(style := s"flex: $t; height: 100%;", left),
             div(style := s"flex: ${1 - t}; height: 100%;", right)
         )
 
     def vsplit(t: Float, left: Frag, right: Frag): Frag = 
-        div(style := "display: flex; width: 100%; height: 100%;  border: 3px solid coral; flex-direction: column;")(
+        div(cls := "vsplit")(
             div(style := s"flex: $t;", left),
             div(style := s"flex: ${1 - t};", right)
         )
@@ -551,13 +538,15 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
 
     def centerPadding(top: String, right: String, bottom: String, left: String)(inner: Frag) = 
         div(
-            style := s"padding: $top $right $bottom $left; display: flex; justify-content: center; align-items: center; width: 100%; height: 100%;",
+            cls := "centerPadding",
+            style := s"padding: $top $right $bottom $left;",
             inner
         )
 
     def hSplitFill(height: String, left: Frag, right: Frag): Frag =
         div(
-            style := s"display: grid; grid-template-columns: auto 1fr auto; width: 100%; height: $height; align-items: center;",
+            cls := "hSplitFill",
+            style := s"height: $height;",
             
             div(left),
             div(),
@@ -566,113 +555,7 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
 
     def limitedBox(maxWidth: String, maxHeight: String)(content: Frag): Frag =
         div(
-            style := s"""
-            max-width: $maxWidth;
-            max-height: $maxHeight;
-            width: 100%;
-            height: 100%;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            margin: 0 auto;
-            """,
+            cls := "limitedBox",
+            style := s"max-width: $maxWidth; max-height: $maxHeight;",
             content
         )
-
-    override def css: String =
-        """| 
-        |.test-paragraph {
-        |  color: red;
-        |  background: yellow;
-        |  font-size: 40px;
-        |  text-align: center;
-        |}
-        |.center {
-        |  display: flex;
-        |  justify-content: center;
-        |  align-items: center;
-        |  height: 100%;
-        |  width: 100%;
-        |}
-        |.vbox {
-        |  display: flex;
-        |  flex-direction: column;
-        |  align-items: flex-start
-        |  height: 100%;
-        |  width: 100%;
-        |  position: relative;
-        |}
-        |.hbox {
-        |display: flex;
-        |flex-direction: row;
-        |align-items: flex-start
-        |height: 100%;
-        |width: 100%;
-        |position: relative;
-        |}
-        |.fullscreen {
-        |  width: 100vw;
-        |  height: 100vh;
-        |  margin: 0;
-        |  padding: 0;
-        |  box-sizing: border-box;
-        |}
-        |.stackparent {
-        |  position: relative;
-        |  width: 100%;
-        |  height: 100%;
-        |}
-        |.stackchild {
-        |  position: absolute;
-        |  top: 0;
-        |  left: 0;
-        |  width: 100%; 
-        |  height: 100%; 
-        |  display: flex; 
-        |  justify-content: center;
-        |  align-items: center;
-        |}
-        |.intersection {
-        |  position: relatvive;
-        |  width: 100%; 
-        |  height: 100%; 
-        |}
-        |.stone {
-        |  position: relatvive;
-        |  width: 100%; 
-        |  height: 100%; 
-        |}
-        |.lastmove {
-        |  width: 50%; 
-        |  height: 50%; 
-        |  border-radius: 50%; 
-        |  background: transparent;"
-        |}
-        |.blackcard {
-        |  background: linear-gradient(to right, #000000 0%, #474747 78%, #5E5E5E 100%);
-        |  border: 3px solid white;
-        |  width: 100%;
-        |  border-radius: 20px;
-        |}
-        |.whitecard {
-        |  background: linear-gradient(to right, #FFFFFF 0%, #B7B7B7 100%, #5E5E5E 100%);
-        |  border: 3px solid black;
-        |  width: 100%;
-        |  border-radius: 20px;
-        |}
-        |
-        |.board {
-        |  background-color: gold; 
-        |  position: relative; 
-        |  display: flex; 
-        |  justify-content: center; 
-        |  align-items: center;
-        |}
-        |
-        |
-        |.mask {
-        |  background: rgba(0, 0, 0, 0.4);
-        |  width: 100%;
-        |  height: 100%;
-        |}
-        |""".stripMargin
