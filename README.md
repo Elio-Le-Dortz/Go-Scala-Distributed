@@ -1,6 +1,22 @@
 ## Proposal
 We wish to create a go web app. We wish to have options for n by m grid size (arbitrary grid size), handicap, and a special game mode/setting called fog of war. In fog of war, a player only see their opopent's stones if said stones are located near one of their own stone. At the end of the game the server computes the score for each player.
 
+### User guide
+To start the application, navigate to the project root and run the following command in your terminal:
+
+```bash
+sbt --client
+>run
+```
+
+Once the server is running, open your web browser and go to `http://localhost:8080` to access the application.
+
+The application allows you to play the game of Go. You can select the grid size, handicap, and enable "Fog of War" mode if you want.
+
+![App Screenshot](apps/jvm/src/main/resources/www/static/ul2025app124.png)
+
+For a quick reminder, here are the rules of go : [Rules of Go (wikipedia)](https://en.wikipedia.org/wiki/Rules_of_Go). We use japanese rules for points counting.
+
 ### User stories
 - As a player playing a move, I can use the mouse to to select the intersection I wish to play at.
 - As a a player, at any point during my turn, I may either play a move, pass, or resign.
