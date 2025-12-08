@@ -19,6 +19,13 @@ object UI extends WSClientApp:
 
 class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.Element)
     extends WebClientAppInstance[Event, View](userId, sendMessage, target):
+    
+    // this value was aquired by experimental measurement on the UI
+    // it's necessary to define it as constant since as far as I am aware
+    // there is no easy way of finding it
+    // If the UI's layout were to be drastically changed, this value
+    // would most likely need to be tweaked too
+    val BoardParentAspectRatio: Double = 25.0/13.0  
 
     override val wire: AppWire[Event, View] = Wire
 
@@ -325,7 +332,7 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
 
         div(
             cls := "board",
-            style := (if width.toDouble/height > 25.0/13.0 then wideStyle else tallStyle),
+            style := (if width.toDouble/height > BoardParentAspectRatio then wideStyle else tallStyle),
             div(
                 style := s"display: grid; grid-template-columns: repeat($width, 1fr); grid-template-rows: repeat($height, 1fr); width: 100%; aspect-ratio: $width / $height; gap: 0px;",
 
