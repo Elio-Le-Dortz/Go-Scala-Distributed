@@ -130,6 +130,13 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
             )
         )
 
+    /**
+     * Builds the horizontal split layout used as the main structure of most screens.
+     *
+     * @param board the board fragment displayed on the left side
+     * @param info the information fragment displayed on the right side
+     * @return a Frag representing a horizontal split with the board and info panel
+     */
     def baseLayout(board: Frag, info: Frag) =
         hsplit(
             0.7,
@@ -303,6 +310,15 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
             dom.console.log(s"Clicked at ($x, $y), in game finished, so no event lol")
                     
 
+    /**
+     * Constructs the Go board as a responsive grid and attaches interaction handlers.
+     *
+     * @param width number of columns of the board
+     * @param height number of rows of the board
+     * @param onClick callback executed when a board intersection is clicked
+     * @param stackMaker function that builds the UI stack (intersection + stones + markers) for each cell
+     * @return a Frag representing the full board grid
+     */
     def makeBoard(width: Int, height: Int)(onClick: (x: Int, y: Int) => Unit, stackMaker: (x: Int, y: Int) => Frag) =
         val tallStyle = s"height: 90%; aspect-ratio: $width / $height;"
         val wideStyle = s"width: 90%; aspect-ratio: $width / $height;"
@@ -477,12 +493,25 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
             )
         )
 
+    /**
+     * Wraps content inside a styled panel box with shadow, padding, and rounded corners.
+     *
+     * @param content the element rendered inside the panel
+     * @return a Frag representing a styled panel container
+     */
     def panel(content: Frag): Frag =
         div(
             cls := "panel",
             centerContent(content)
         )
 
+    /**
+     * Creates a uniformly styled button with hover effects and a click handler.
+     *
+     * @param text the visible label of the button
+     * @param onClick the function executed when the button is clicked
+     * @return a Frag representing a stylized interactive button
+     */
     def niceButton(text: String, onClick: () => Unit): Frag = 
     button(
         cls := "nicebutton",
@@ -492,50 +521,90 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
         text
     )
 
-    def fullscreen(content: Frag): Frag = 
-        div(
-            cls := "fullscreen",
-            content
-        )
-
+    /**
+     * Arranges components vertically in a column (top to bottom).
+     *
+     * @param content variable number of fragments to stack vertically
+     * @return a Frag using the vbox CSS layout
+    */
     def vbox(content: Frag*): Frag =
         div(cls := "vbox",
             for c <- content yield c
         )
 
-    def vboxGap(gap: String = "4px")(content: Frag*): Frag =
-        div(style := s"display: flex; flex-direction: column; gap: $gap;",
-        for c <- content yield c
-        )
-
+    /**
+     * Arranges components horizontally in a row (left to right).
+     *
+     * @param content fragments to place horizontally
+     * @return a Frag using the hbox CSS layout
+     */
     def hbox(content: Frag*): Frag =
         div(cls := "hbox")(
             for c <- content yield c
         )
 
+    /**
+     * Splits the container horizontally into two panels with a given ratio.
+     *
+     * @param t proportion of width assigned to the left panel (0.0–1.0)
+     * @param left the left-hand fragment
+     * @param right the right-hand fragment
+     * @return a Frag representing a horizontal split layout
+     */
     def hsplit(t: Float, left: Frag, right: Frag): Frag = 
         div(cls := "hsplit")(
             div(style := s"flex: $t; height: 100%;", left),
             div(style := s"flex: ${1 - t}; height: 100%;", right)
         )
 
+    /**
+     * Splits the container vertically into two panels with a given ratio.
+     *
+     * @param t proportion of height assigned to the top panel (0.0–1.0)
+     * @param left the top fragment
+     * @param right the bottom fragment
+     * @return a Frag representing a vertical split layout
+     */
     def vsplit(t: Float, left: Frag, right: Frag): Frag = 
         div(cls := "vsplit")(
             div(style := s"flex: $t;", left),
             div(style := s"flex: ${1 - t};", right)
         )
 
+    /**
+     * Centers its child both horizontally and vertically.
+     *
+     * @param content the element to center
+     * @return a Frag with flex-based centering
+     */
     def centerContent(content: Frag): Frag =
         div(cls := "center",
             content
         )
 
+    /**
+     * Stacks multiple elements on top of each other at the same position.
+     * Useful for layering intersections, stones, and highlights.
+     *
+     * @param children fragments to overlay
+     * @return a Frag where elements are positioned absolutely on top of each other
+     */
     def stack(children: Frag*): Frag =
         div(cls := "stackparent")(
             for (child <- children) yield 
             div(cls := "stackchild", child)
         )
 
+    /**
+     * Adds padding around centered content inside a container.
+     *
+     * @param top top padding value
+     * @param right right padding value
+     * @param bottom bottom padding value
+     * @param left left padding value
+     * @param inner the element being padded and centered
+     * @return a Frag applying custom padding and centering
+     */
     def centerPadding(top: String, right: String, bottom: String, left: String)(inner: Frag) = 
         div(
             cls := "centerPadding",
@@ -543,6 +612,15 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
             inner
         )
 
+    /**
+     * Horizontal layout helper that fills the available width with three columns:
+     * left content, expandable middle space, and right content.
+     *
+     * @param height fixed height for the row
+     * @param left left fragment
+     * @param right right fragment
+     * @return a Frag representing a grid-based horizontal row with spacing
+     */
     def hSplitFill(height: String, left: Frag, right: Frag): Frag =
         div(
             cls := "hSplitFill",
@@ -553,6 +631,14 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
             div(right)
         )
 
+    /**
+     * Constrains content to a maximum width and height while centering it.
+     *
+     * @param maxWidth maximum width allowed for the content
+     * @param maxHeight maximum height allowed for the content
+     * @param content the fragment to constrain
+     * @return a Frag enforcing size limits on the wrapped content
+     */
     def limitedBox(maxWidth: String, maxHeight: String)(content: Frag): Frag =
         div(
             cls := "limitedBox",
