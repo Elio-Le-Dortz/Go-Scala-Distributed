@@ -204,7 +204,10 @@ object GoRules:
       width: Int,
       height: Int,
       penalty: Int
-  ): BoardState =
+  ): BoardState ={
+    require(penalty <= width * height, "Penalty stones exceed board capacity")
+    require(penalty >= 0, "Penalty stones cannot be negative")
+    require(width > 0 && height > 0, "Board dimensions must be positive")
     val rand = new Random()
     
     val totalpositions = width * height
@@ -225,6 +228,7 @@ object GoRules:
       y += 1
     
     stones
+  }.ensuring(_.size == penalty)
   
 
 /**
