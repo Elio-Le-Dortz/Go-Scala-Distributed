@@ -22,7 +22,7 @@ object GoRules:
    * @return A set of stones belonging to the same chain.
    */
   def getChainFromStone(stoneMarked: Stone, board: BoardState): Set[Stone] = 
-    val stoneAtCoord = board.iterator.map(s => s.coordinates -> s).toMap
+    {val stoneAtCoord = board.iterator.map(s => s.coordinates -> s).toMap
     stoneAtCoord.get(stoneMarked.coordinates) match
       case None => Set.empty
       case Some(start) =>
@@ -44,7 +44,7 @@ object GoRules:
                 val sameColorNeighbors = neighborsCoords.flatMap(stoneAtCoord.get).filter(_.owner == owner)
                 bfs(sameColorNeighbors ::: rest, seen + c, acc + current)
                 
-        bfs(List(start), Set.empty, Set.empty)
+        bfs(List(start), Set.empty, Set.empty)}.ensuring(_.forall(board.contains))
 
 
   /**
@@ -57,10 +57,12 @@ object GoRules:
   def removeDeadCurrents(
       board: BoardState,
       deadCurrents: Seq[Set[Stone]]
-  ): (BoardState, Map[PlayerColor, Int]) =
+  ): (BoardState, Map[PlayerColor, Int]) = {
+    require(deadCurrents.flatten.toSet.subsetOf(board.toSet))
     val deadStones = deadCurrents.flatten
 
-    (board.filterNot(stone => deadStones.contains(stone)), deadStones.groupBy(_.owner).view.mapValues(_.size).toMap)
+    (board.filterNot(stone => deadStones.contains(stone)), deadStones.groupBy(_.owner).view.mapValues(_.size).toMap)}.ensuring{case (newBoard, _)
+    => !newBoard.exists(deadCurrents.flatten.toSet.contains)}
 
   /**
    * Attempts to play a stone on the board.
@@ -106,6 +108,7 @@ object GoRules:
    * @return true if the chain has no liberties, false otherwise.
    */
   def isDead(chain: Set[Stone], board: BoardState, settings: GameSettings): Boolean =
+    {require(chain.subsetOf(board.toSet))
     val occupied = board.map(_.coordinates).toSet
 
     def neighbors(c: Coordinates): List[Coordinates] =
@@ -119,7 +122,7 @@ object GoRules:
     val isAlive = chain.exists { s =>
           neighbors(s.coordinates).exists(n => !occupied.contains(n))
         }
-    !isAlive
+    !isAlive}
 
   /**
    * Calculates the territory score for each player using flood filling.
