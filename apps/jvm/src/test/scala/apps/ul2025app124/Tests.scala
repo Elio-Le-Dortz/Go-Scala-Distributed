@@ -7,6 +7,7 @@ import PlayingView.*
 import apps.ul2025app124.Event.markingAliveOrDead
 import apps.ul2025app124.MarkingMove.markStone
 import apps.ul2025app124.Event.FormComplete
+import cs214.webapp.Action
 
 
 val stone1 = Stone(Coordinates(32, -4), Black)
@@ -176,8 +177,6 @@ class Tests extends WebappSuite[Event, State, View]:
 
 
       val scores = GoRules.calculatePoints(board, defaultSettings, (player1, player2))
-
-      // 5. Calculate Expected Scores
       // Black: 16 (Territory) + 21 (Captures) = 37
       val expectedBlack = 16.0 + 21
       
@@ -186,5 +185,58 @@ class Tests extends WebappSuite[Event, State, View]:
       println(scores)
       assert(scores(Black) == expectedBlack, "Black score mismatch")
       assert(scores(White) == expectedWhite, "White score mismatch")
+
+
+    
+    test("StateMachine: Basic Turn Taking"):
+      val u1 = "Michael Jackson"
+      val u2 = "Shakespear"
+      var state = sm.init(Seq(u1,u2))
+      state = sm.transition(state)(u1, FormComplete(0, 6.5, defaultSettings, Black))
+        .get.head.asInstanceOf[Action.Render[State]].st
       
+      val (p1, p2) = state.players.get
+    
+      val move1 = PlayStone(S(2,2,Black))
+      val res1 = sm.transition(state)(u1, Event.Playing(move1))
+      state = res1.get.head.asInstanceOf[Action.Render[State]].st
+      
+     
+      assert(state.board.contains(S(2,2,Black)))
+  
+      state.phase match
+        case GamePhase.Playing(_, _, turn) => assert(turn == White, "Turn should swap to White")
+        case _ => fail("Wrong phase")
+
+      val move2 = PlayStone(S(3,3,White))
+      val res2 = sm.transition(state)(u2, Event.Playing(move2))
+      state = res2.get.head.asInstanceOf[Action.Render[State]].st
+      assert(state.board.contains(S(3,3,White)))
+      
+    test("StateMachine: Rule Enforcement (Wrong Turn, Occupied)"):
+      val u1 = "Clément Pit-Claudel"
+      val u2 = "Martin Odersky"
+      var state = sm.init(Seq(u1, u2))
+      state = sm.transition(state)(u1, FormComplete(0, 6.5, defaultSettings, Black))
+        .get.head.asInstanceOf[Action.Render[State]].st
+        
+      // 1. White tries to play on Black's turn
+      val resInv = sm.transition(state)(u2, Event.Playing(PlayStone(S(0,0,White))))
+      val notYourTurn =resInv.get.head
+      notYourTurn match
+        case Action.Alert(msg) => assert(msg.contains("It's not your turn"))
+        case _ => fail("Expected an alert, got another state")
+    
+      
+      // 2. Black plays
+      state = sm.transition(state)(u1, Event.Playing(PlayStone(S(0,0,Black))))
+        .get.head.asInstanceOf[Action.Render[State]].st
+        
+      // 3. White tries to play on top of Black
+      val resOcc = sm.transition(state)(u2, Event.Playing(PlayStone(S(0,0,White))))
+      val alreadyPlace = resOcc.get.head
+      alreadyPlace match
+        case Action.Alert(msg) => assert(msg.contains("already a stone"))
+        case _ => fail("Expected an alert, got another state")
+   
 
