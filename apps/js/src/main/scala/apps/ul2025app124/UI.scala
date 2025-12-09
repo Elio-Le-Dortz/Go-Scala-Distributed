@@ -436,7 +436,7 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                         centerPadding("5px", "5px", "5px", "5px"){
                             (player.color == playerThatMustPlay, isTopCard) match
                             case (true, true) => h1(style := textStyle, "Your turn!")
-                            case (true, false) => h1(style := textStyle, "Opopent's turn!")
+                            case (true, false) => h1(style := textStyle, "Oponent's turn!")
                             case _ => div()
                         }
                     )
