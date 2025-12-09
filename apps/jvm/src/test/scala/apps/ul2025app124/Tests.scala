@@ -13,7 +13,7 @@ val stone1 = Stone(Coordinates(32, -4), Black)
 val stone2 = Stone(Coordinates(0, 12),White)
 val stone3 = Stone(Coordinates(13, 0), Black)
 val stone4 = Stone(Coordinates(1,1), White)
-val defaultSettings = GameSettings(9,9, Normal, 0)
+val defaultSettings = GameSettings(9,9, Normal, 6.5)
 val weirdSettings = GameSettings(2, 21, FogOfWar, 14)
 val player1 = Player("BobWillTryToPlayGreat", 21, Black)
 val player2 = Player("AliceIsEnjoyingTheMoment", 10, White)
@@ -163,3 +163,28 @@ class Tests extends WebappSuite[Event, State, View]:
       val whiteScore = scores(White)
       assert(whiteScore == 0.0, s"White should have 0 points (no territory), got $whiteScore")
       assert(blackScore == 1.0, s"Black should have 1 point (territory at 0,0), got $blackScore")
+
+    test("GoRules: 9x9 Go game score testing"):
+      val blackWall   = (0 to 8).map(y => S(2, y, Black))
+      val blackExtras = Seq(S(1, 4, Black), S(1, 5, Black), S(4, 2, Black), S(4, 6, Black))
+
+
+      val whiteWall   = (0 to 8).map(y => S(6, y, White)) 
+      val whiteExtras = Seq(S(7, 0, White), S(7, 1, White), S(7, 8, White), S(4, 4, White))
+
+      val board = blackWall ++ blackExtras ++ whiteWall ++ whiteExtras
+
+
+      val scores = GoRules.calculatePoints(board, defaultSettings, (player1, player2))
+
+      // 5. Calculate Expected Scores
+      // Black: 16 (Territory) + 21 (Captures) = 37
+      val expectedBlack = 16.0 + 21
+      
+      // White: 15 (Territory) + 10 (Captures) + 6.5 (Komi) = 31.5
+      val expectedWhite = 15.0 + 10.0 + 6.5
+      println(scores)
+      assert(scores(Black) == expectedBlack, "Black score mismatch")
+      assert(scores(White) == expectedWhite, "White score mismatch")
+      
+
