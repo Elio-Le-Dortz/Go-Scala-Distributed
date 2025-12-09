@@ -13,7 +13,7 @@ val stone1 = Stone(Coordinates(32, -4), Black)
 val stone2 = Stone(Coordinates(0, 12),White)
 val stone3 = Stone(Coordinates(13, 0), Black)
 val stone4 = Stone(Coordinates(1,1), White)
-val defaultSettings = GameSettings(9,9, Normal, 0)
+val defaultSettings = GameSettings(9,9, Normal, 6.5)
 val weirdSettings = GameSettings(2, 21, FogOfWar, 14)
 val player1 = Player("BobWillTryToPlayGreat", 21, Black)
 val player2 = Player("AliceIsEnjoyingTheMoment", 10, White)
@@ -70,6 +70,12 @@ val someViews = List(finishedView,
     firstHidden)), 
     View.Playing(PlayingView(weirdSettings, player2, player1, Black, Seq(stone1,stone3,stone4), Resign, secondHidden)))
 
+
+def C(x: Int, y: Int) = Coordinates(x, y)
+
+def S(x: Int, y: Int, color: PlayerColor) = Stone(C(x, y), color)
+
+
 class Tests extends WebappSuite[Event, State, View]:
 
     val sm = Logic()
@@ -85,3 +91,100 @@ class Tests extends WebappSuite[Event, State, View]:
     test("View wire test"):
         for view <- someViews do
             view.testViewWire
+    
+
+    test("GoRules: Chain detection"):
+      val board = Seq(S(0,0,Black), S(1,0,Black), S(1,1,Black), S(5,5,White))
+      val chain = GoRules.getChainFromStone(S(0,0,Black), board)
+    
+      assert(chain.size == 3, "Should identify 3 connected black stones")
+      assert(chain.contains(S(1,1,Black)))
+      assert(!chain.contains(S(5,5,White)))
+
+    test("GoRules: Liberties and Life/Dead check"):
+      val board1 = Seq(S(5,5, Black))
+      assert(!GoRules.isDead(Set(S(5,5,Black)), board1, defaultSettings), "Stone with open liberties should be alive")
+      val board2 = Seq(S(0,0, White), S(0,1, Black), S(1,0, Black))
+      assert(GoRules.isDead(Set(S(0,0,White)), board2, defaultSettings), "Corner stone surrounded should be dead")
+
+    
+    test("GoRules: Capturing stones"):
+      val startBoard = Seq(
+        S(1,0, Black),
+        S(0,1, Black), S(1,1, White),
+        S(1,2, Black)
+      )
+      val moveStone = S(2,1, Black)
+      val result = GoRules.playStone(startBoard, moveStone, defaultSettings)
+      assert(result.isDefined)
+      val (newBoard, captured) = result.get
+      assert(captured == 1, "Should capture 1 stone")
+      assert(!newBoard.contains(S(1,1,White)), "White stone should be removed")
+      assert(newBoard.contains(moveStone), "New stone should be present")
+
+    
+    test("GoRules: Suicide Rule"):
+      val board = Seq(
+        S(1,0, Black),
+        S(0,1, Black), S(2,1, Black),
+        S(1,2, Black)
+      )
+      val suicideMove = S(1,1, White)
+      val result = GoRules.playStone(board, suicideMove, defaultSettings)
+      
+      assert(result.isEmpty, "Suicide move should return None")
+
+    test("GoRules: Valid Suicide (when Suiciding gives liberty)"):
+      val board = Seq(
+      S(0, 1, White), 
+      S(1, 0, White),
+      S(0, 2, Black),
+      S(1, 1, Black),
+      S(2, 0, Black) )
+      val killerMove = S(0, 0, Black)
+      val result = GoRules.playStone(board, killerMove, defaultSettings)
+
+      assert(result.isDefined, "The move should be valid because it captures the opponent")
+      
+      val (newBoard, capturedCount) = result.get
+      assert(capturedCount == 2, s"Should capture 2 White stones, captured: $capturedCount")
+      assert(newBoard.contains(killerMove), "The killer stone should remain on the board")
+      assert(!newBoard.contains(S(0, 1, White)), "White stone at (0,1) should be gone")
+      assert(!newBoard.contains(S(1, 0, White)), "White stone at (1,0) should be gone")
+
+
+    test("GoRules: Scoring in simple case"):
+      val settings = GameSettings(3,3,Normal,0.0)
+      val board = Seq(S(1,0,Black), S(0,1,Black), S(1,1,Black), S(2,1, White))
+      val p1 = Player("Stephen Curry Prime", 0, Black)
+      val p2 = Player("Lebron James on his 40's", 0, White)
+      val scores = GoRules.calculatePoints(board, settings, (p1, p2))
+      val blackScore = scores(Black)
+      val whiteScore = scores(White)
+      assert(whiteScore == 0.0, s"White should have 0 points (no territory), got $whiteScore")
+      assert(blackScore == 1.0, s"Black should have 1 point (territory at 0,0), got $blackScore")
+
+    test("GoRules: 9x9 Go game score testing"):
+      val blackWall   = (0 to 8).map(y => S(2, y, Black))
+      val blackExtras = Seq(S(1, 4, Black), S(1, 5, Black), S(4, 2, Black), S(4, 6, Black))
+
+
+      val whiteWall   = (0 to 8).map(y => S(6, y, White)) 
+      val whiteExtras = Seq(S(7, 0, White), S(7, 1, White), S(7, 8, White), S(4, 4, White))
+
+      val board = blackWall ++ blackExtras ++ whiteWall ++ whiteExtras
+
+
+      val scores = GoRules.calculatePoints(board, defaultSettings, (player1, player2))
+
+      // 5. Calculate Expected Scores
+      // Black: 16 (Territory) + 21 (Captures) = 37
+      val expectedBlack = 16.0 + 21
+      
+      // White: 15 (Territory) + 10 (Captures) + 6.5 (Komi) = 31.5
+      val expectedWhite = 15.0 + 10.0 + 6.5
+      println(scores)
+      assert(scores(Black) == expectedBlack, "Black score mismatch")
+      assert(scores(White) == expectedWhite, "White score mismatch")
+      
+

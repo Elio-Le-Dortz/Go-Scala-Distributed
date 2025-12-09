@@ -26,7 +26,6 @@ object Wire extends AppWire[Event, View]:
         ("owner", Str(stone.owner.toString())))
 
   def encodeStones(stones: Seq[Stone]): Value =
-    // as flat array [x,y,owner, x,y,owner, ...]
     Arr(ArrayBuffer.from(stones.flatMap(s => Seq(Num(s.coordinates.x), Num(s.coordinates.y), Str(s.owner.toString())))))
 
   def encodePlayer(p: Player): Value =
@@ -79,7 +78,6 @@ object Wire extends AppWire[Event, View]:
       case _ => throw IllegalArgumentException("Odd number of coordinate integers")
 
   def decodeStones(arr: ArrayBuffer[Value]): Seq[Stone] =
-    // arr contains mixed Num and Str in the pattern x,y,owner,x,y,owner
     val nums = ArrayBuffer.empty[Int]
     val owners = ArrayBuffer.empty[String]
     arr.foreach {
@@ -127,7 +125,6 @@ object Wire extends AppWire[Event, View]:
   def decodeTerritory(json: Value): Option[Seq[Coordinates]] =
     if json.strOpt.isDefined && json.str == "None" then None
     else
-      // array of nums -> coords
       Some(flatNumsToCoords(json.arr.map(_.num.toInt).toSeq))
 
   def decodePlayer(obj: ujson.Obj): Player =
@@ -159,7 +156,6 @@ object Wire extends AppWire[Event, View]:
 
     override def decode(json: Value): Try[Event] =
       Try {
-        // json may be an object with a single field or a string
         json.objOpt match
           case Some(map) =>
             if map.contains("Playing") then
@@ -306,6 +302,6 @@ object Wire extends AppWire[Event, View]:
         else throw IllegalArgumentException("Unknown view variant")
       }
 
-  // public vals required by AppWire
+
   val eventFormat: cs214.webapp.WireFormat[apps.ul2025app124.Event] = eventsFormatting
   val viewFormat: cs214.webapp.WireFormat[apps.ul2025app124.View] = viewsFormatting
