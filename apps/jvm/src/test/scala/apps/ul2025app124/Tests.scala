@@ -133,3 +133,33 @@ class Tests extends WebappSuite[Event, State, View]:
       val result = GoRules.playStone(board, suicideMove, defaultSettings)
       
       assert(result.isEmpty, "Suicide move should return None")
+
+    test("GoRules: Valid Suicide (when Suiciding gives liberty)"):
+      val board = Seq(
+      S(0, 1, White), 
+      S(1, 0, White),
+      S(0, 2, Black),
+      S(1, 1, Black),
+      S(2, 0, Black) )
+      val killerMove = S(0, 0, Black)
+      val result = GoRules.playStone(board, killerMove, defaultSettings)
+
+      assert(result.isDefined, "The move should be valid because it captures the opponent")
+      
+      val (newBoard, capturedCount) = result.get
+      assert(capturedCount == 2, s"Should capture 2 White stones, captured: $capturedCount")
+      assert(newBoard.contains(killerMove), "The killer stone should remain on the board")
+      assert(!newBoard.contains(S(0, 1, White)), "White stone at (0,1) should be gone")
+      assert(!newBoard.contains(S(1, 0, White)), "White stone at (1,0) should be gone")
+
+
+    test("GoRules: Scoring in simple case"):
+      val settings = GameSettings(3,3,Normal,0.0)
+      val board = Seq(S(1,0,Black), S(0,1,Black), S(1,1,Black), S(2,1, White))
+      val p1 = Player("Stephen Curry Prime", 0, Black)
+      val p2 = Player("Lebron James on his 40's", 0, White)
+      val scores = GoRules.calculatePoints(board, settings, (p1, p2))
+      val blackScore = scores(Black)
+      val whiteScore = scores(White)
+      assert(whiteScore == 0.0, s"White should have 0 points (no territory), got $whiteScore")
+      assert(blackScore == 1.0, s"Black should have 1 point (territory at 0,0), got $blackScore")
