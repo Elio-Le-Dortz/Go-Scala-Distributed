@@ -70,6 +70,12 @@ val someViews = List(finishedView,
     firstHidden)), 
     View.Playing(PlayingView(weirdSettings, player2, player1, Black, Seq(stone1,stone3,stone4), Resign, secondHidden)))
 
+
+def C(x: Int, y: Int) = Coordinates(x, y)
+
+def S(x: Int, y: Int, color: PlayerColor) = Stone(C(x, y), color)
+
+
 class Tests extends WebappSuite[Event, State, View]:
 
     val sm = Logic()
@@ -85,3 +91,45 @@ class Tests extends WebappSuite[Event, State, View]:
     test("View wire test"):
         for view <- someViews do
             view.testViewWire
+    
+
+    test("GoRules: Chain detection"):
+      val board = Seq(S(0,0,Black), S(1,0,Black), S(1,1,Black), S(5,5,White))
+      val chain = GoRules.getChainFromStone(S(0,0,Black), board)
+    
+      assert(chain.size == 3, "Should identify 3 connected black stones")
+      assert(chain.contains(S(1,1,Black)))
+      assert(!chain.contains(S(5,5,White)))
+
+    test("GoRules: Liberties and Life/Dead check"):
+      val board1 = Seq(S(5,5, Black))
+      assert(!GoRules.isDead(Set(S(5,5,Black)), board1, defaultSettings), "Stone with open liberties should be alive")
+      val board2 = Seq(S(0,0, White), S(0,1, Black), S(1,0, Black))
+      assert(GoRules.isDead(Set(S(0,0,White)), board2, defaultSettings), "Corner stone surrounded should be dead")
+
+    
+    test("GoRules: Capturing stones"):
+      val startBoard = Seq(
+        S(1,0, Black),
+        S(0,1, Black), S(1,1, White),
+        S(1,2, Black)
+      )
+      val moveStone = S(2,1, Black)
+      val result = GoRules.playStone(startBoard, moveStone, defaultSettings)
+      assert(result.isDefined)
+      val (newBoard, captured) = result.get
+      assert(captured == 1, "Should capture 1 stone")
+      assert(!newBoard.contains(S(1,1,White)), "White stone should be removed")
+      assert(newBoard.contains(moveStone), "New stone should be present")
+
+    
+    test("GoRules: Suicide Rule"):
+      val board = Seq(
+        S(1,0, Black),
+        S(0,1, Black), S(2,1, Black),
+        S(1,2, Black)
+      )
+      val suicideMove = S(1,1, White)
+      val result = GoRules.playStone(board, suicideMove, defaultSettings)
+      
+      assert(result.isEmpty, "Suicide move should return None")
