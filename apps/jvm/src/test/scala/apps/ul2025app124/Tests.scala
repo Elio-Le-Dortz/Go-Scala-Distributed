@@ -8,6 +8,7 @@ import apps.ul2025app124.Event.markingAliveOrDead
 import apps.ul2025app124.MarkingMove.markStone
 import apps.ul2025app124.Event.FormComplete
 import cs214.webapp.Action
+import scala.util.Try
 
 
 val stone1 = Stone(Coordinates(32, -4), Black)
@@ -76,6 +77,13 @@ def C(x: Int, y: Int) = Coordinates(x, y)
 
 def S(x: Int, y: Int, color: PlayerColor) = Stone(C(x, y), color)
 
+def nextState(res: Try[Seq[Action[State]]]): State = 
+    res.get.collectFirst { case Action.Render(st) => st }.get
+
+def expectAlert(res: Try[Seq[Action[State]]], fragment: String): Unit =
+    val alert = res.get.collectFirst { case Action.Alert(msg) => msg }
+    assert(alert.isDefined, s"Expected an Alert containing '$fragment', but got none.")
+    assert(alert.get.contains(fragment), s"Expected Alert '$fragment', got '${alert.get}'")
 
 class Tests extends WebappSuite[Event, State, View]:
 
@@ -238,5 +246,37 @@ class Tests extends WebappSuite[Event, State, View]:
       alreadyPlace match
         case Action.Alert(msg) => assert(msg.contains("already a stone"))
         case _ => fail("Expected an alert, got another state")
-   
 
+    
+    test("Setup: Validations on Game Creation"):
+      val u1 = "Guillaume Tell"
+      val u2 =  "Henri Dunant"
+      val clients = List(u1,u2)
+      val init = sm.init(clients)
+      
+      val evtIntKomi = Event.FormComplete(0, 7.0, GameSettings(9, 9, Normal, 7.0), Black)
+      expectAlert(sm.transition(init)(u1, evtIntKomi), "Komi must not be a integer")
+
+      val evtBadDim = Event.FormComplete(0, 6.5, GameSettings(-5, 9, Normal, 6.5), Black)
+      expectAlert(sm.transition(init)(u1, evtBadDim), "Board dimensions must be positive")
+
+      val evtBadPen = Event.FormComplete(-1, 6.5, GameSettings(9, 9, Normal, 6.5), Black)
+      expectAlert(sm.transition(init)(u1, evtBadPen), "Penalty cannot be negative")
+
+      val evtValid = Event.FormComplete(0, 6.5, GameSettings(9, 9, Normal, 6.5), Black)
+      val res = sm.transition(init)(u1, evtValid)
+      assert(res.isSuccess)
+      val st = nextState(res)
+      assert(st.phase.isInstanceOf[GamePhase.Playing])
+      assert(st.board.isEmpty)
+
+
+    test("Out of bound stone should trigger an Alert"):
+      val u1 = "A Random Player, Maybe Roger Federer"
+      val u2 = ""
+      val init = sm.init(List(u1,u2))
+      val event = Event.FormComplete(0, 6.5, GameSettings(9, 9, Normal, 6.5), Black)
+      val res = sm.transition(init)(u1, event)
+      val st = res.get.head.asInstanceOf[Action.Render[State]].st  
+      val outOfBounds = PlayStone(Stone(Coordinates(99, 99), Black))
+      expectAlert(sm.transition(st)(u1, Event.Playing(outOfBounds)), "out of bounds")
