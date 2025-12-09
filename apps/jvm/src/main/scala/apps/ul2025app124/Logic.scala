@@ -646,8 +646,11 @@ class Logic extends server.StateMachine[Event, State, View]:
                       winner = winnerColor,
                       points = winnerPoints
                     ),
-                    board = newBoard
-                  )
+                    board = newBoard,
+                    players = Some(
+                      players(0),
+                      players(1)
+                  ))
                 )
               )
             
