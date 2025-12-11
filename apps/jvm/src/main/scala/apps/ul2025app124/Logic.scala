@@ -286,7 +286,6 @@ class Logic extends server.StateMachine[Event, State, View]:
 
   private def projectBeforeGameForm(state: State, userId: UserId): View =
     val tosend = View.CreatingGame(userId == state.users.head)
-    println(s"Projecting BeforeGameForm view to user $userId: $tosend")
     tosend
 
   private def projectPlaying(state: State, userId: UserId, lastMove: Move, turn: PlayerColor): View =
@@ -474,11 +473,9 @@ class Logic extends server.StateMachine[Event, State, View]:
   private def handlePlaying(state: State, userId: UserId, move: Move): Seq[Action[State]] =
     state.phase match
       case GamePhase.Playing(lastMove, lastState, turn) =>
-        println("Processing move in Playing phase")
         val players = List(state.players.get._1, state.players.get._2)
         
         if players.exists(p => p.userId == userId && p.color != turn)  then
-          println(s"User $userId is making a move but its not its turn: $move")
           List(Action.Alert("It's not your turn!"))
         else
           move match
@@ -499,19 +496,15 @@ class Logic extends server.StateMachine[Event, State, View]:
 
   private def handlePlayStone(state: State, lastState: Option[BoardState], turn: PlayerColor, players: Seq[Player], move: Move, stone: Stone): Seq[Action[State]] =
     if stone.owner != turn then
-      println(s"Stone color ${stone.owner} does not match turn color $turn")
       List(Action.Alert("It's not your turn! (stone color mismatch)"))
     else if stone.coordinates.x <0 || stone.coordinates.x >= state.settings.get.width ||
         stone.coordinates.y <0 || stone.coordinates.y >= state.settings.get.height then
-      println(s"Stone coordinates (${stone.coordinates.x}, ${stone.coordinates.y}) out of bounds")
       List(Action.Alert("Stone coordinates out of bounds!"))
     else if state.board.exists(s => s.coordinates == stone.coordinates) then
-      println(s"There is already a stone at position (${stone.coordinates.x}, ${stone.coordinates.y})")
       List(Action.Alert("There is already a stone at that position!"))
     else
       val afterMove = GoRules.playStone(state.board, stone, state.settings.get)
       if afterMove.isEmpty then
-        println(s"Move at (${stone.coordinates.x}, ${stone.coordinates.y}) is invalid (suicide)")
         List(Action.Alert("Invalid move!"))
       else if !lastState.isEmpty && afterMove.get._1.toSet == lastState.get.toSet  then 
         List(Action.Alert("Invalid move : Ko!"))
@@ -524,8 +517,7 @@ class Logic extends server.StateMachine[Event, State, View]:
           else p
         )
 
-        println("last state : " + lastState.toString())
-        println("new State : " + afterMove.get._1.toString() )
+
         List(
           Action.Render[State](
             state.copy(
@@ -543,7 +535,6 @@ class Logic extends server.StateMachine[Event, State, View]:
           ))
 
   private def handlePass(state: State, lastMove: Move, turn: PlayerColor): Seq[Action[State]] =
-    println("Processing Pass move")
     if lastMove == Move.Pass then
       val nextTurn = if turn == PlayerColor.Black then PlayerColor.White else PlayerColor.Black
       List(
@@ -573,17 +564,14 @@ class Logic extends server.StateMachine[Event, State, View]:
       )
 
   private def handleResign(state: State, turn: PlayerColor): Seq[Action[State]] =
-    println(s"Player $turn resigned")
     val winner = if turn == PlayerColor.Black then PlayerColor.White else PlayerColor.Black
     val points = GoRules.calculatePoints(state.board, state.settings.get, state.players.get)
-    println(s"Points at resignation: $points")
     val newState = state.copy(
           phase = GamePhase.Endgame(
             winner = winner,
             points = points.getOrElse(winner, 0) 
           )
         )
-    println(s"New state after resignation: $newState")
     List(
       Action.Alert(s"${turn.toString()} resigned! ${winner.toString()} wins!"),
       Action.Render[State](

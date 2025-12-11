@@ -9,6 +9,9 @@ import apps.ul2025app124.MarkingMove.markStone
 import apps.ul2025app124.Event.FormComplete
 import cs214.webapp.Action
 import scala.util.Try
+import cs214.webapp.UserId
+import scala.util.Success
+import scala.util.Failure
 
 
 val stone1 = Stone(Coordinates(32, -4), Black)
@@ -85,9 +88,18 @@ def expectAlert(res: Try[Seq[Action[State]]], fragment: String): Unit =
     assert(alert.isDefined, s"Expected an Alert containing '$fragment', but got none.")
     assert(alert.get.contains(fragment), s"Expected Alert '$fragment', got '${alert.get}'")
 
-class Tests extends WebappSuite[Event, State, View]:
 
-    val sm = Logic()
+
+
+class Tests extends WebappSuite[Event, State, View]:
+  val sm = Logic()
+
+  def transition(state: State, user: UserId, event: Event): State = { 
+  sm.transition(state)(user, event) match
+    case Success(actions) => 
+      actions.collectFirst { case Action.Render(s) => s }
+              .getOrElse(fail("Transition succeeded but produced no Render action"))
+    case Failure(e) => fail(s"Transition failed with exception: ${e.getMessage}") }
 
 
     test("Event wire test"):
@@ -115,6 +127,17 @@ class Tests extends WebappSuite[Event, State, View]:
       assert(!GoRules.isDead(Set(S(5,5,Black)), board1, defaultSettings), "Stone with open liberties should be alive")
       val board2 = Seq(S(0,0, White), S(0,1, Black), S(1,0, Black))
       assert(GoRules.isDead(Set(S(0,0,White)), board2, defaultSettings), "Corner stone surrounded should be dead")
+
+    test("GoRules: Chain detection and Liberties"):
+      val board = Seq(S(0,0,Black), S(1,0,Black), S(0,1,Black))
+      val chain = GoRules.getChainFromStone(S(0,0,Black), board)
+      assert(chain.size == 3)
+      val settings = GameSettings(9,9,Normal,0)
+      assert(!GoRules.isDead(chain, board, settings), "Chain has liberties at (1,1) etc")
+    
+      val whiteWall = Seq(S(2,0,White), S(1,1,White), S(0,2,White))
+      val board2 = board ++ whiteWall
+      assert(GoRules.isDead(chain, board2, settings), "Chain should be dead now")
 
     
     test("GoRules: Capturing stones"):
@@ -161,6 +184,31 @@ class Tests extends WebappSuite[Event, State, View]:
       assert(!newBoard.contains(S(0, 1, White)), "White stone at (0,1) should be gone")
       assert(!newBoard.contains(S(1, 0, White)), "White stone at (1,0) should be gone")
 
+    test("The Ko Rule : placing where a stone got immediatly captured should be forbidden "):
+      val u1 = "Viktor Kuncak"
+      val u2 = "Parallelism enjoyer"
+      val st =sm.init(List(u1,u2))
+      var state = transition( st, u1, Event.FormComplete(0, 6.5, GameSettings(5,5,Normal,0.5), Black))
+      
+
+      val moves = Seq(
+        (u1, S(0,1,Black)), (u2, S(3,1,White)),
+        (u1, S(1,0,Black)), (u2, S(2,0,White)),
+        (u1, S(1,2,Black)), (u2, S(2,2,White)),
+        (u1, S(2,1,Black))
+      )
+      
+      for (u, m) <- moves do state = transition(state, u, Event.Playing(PlayStone(m)))
+      
+      val koCapture = S(1,1,White)
+      state = transition(state, u2, Event.Playing(PlayStone(koCapture)))
+
+      sm.transition(state)(u1, Event.Playing(PlayStone(S(2,1,Black)))) match
+      case Success(actions) =>
+        val alert = actions.collectFirst { case Action.Alert(msg) => msg }
+        assert(alert.isDefined, s"Expected Alert containing \"Ko\", but got no Alert.")
+        assert(alert.get.contains("Ko"), s"Expected Alert containing \"Ko\", got '${alert.get}'")
+      case Failure(_) => fail("Transition failed unexpectedly")
 
     test("GoRules: Scoring in simple case"):
       val settings = GameSettings(3,3,Normal,0.0)
@@ -280,3 +328,92 @@ class Tests extends WebappSuite[Event, State, View]:
       val st = res.get.head.asInstanceOf[Action.Render[State]].st  
       val outOfBounds = PlayStone(Stone(Coordinates(99, 99), Black))
       expectAlert(sm.transition(st)(u1, Event.Playing(outOfBounds)), "out of bounds")
+
+
+    test("Transitions: Play -> Double Pass -> Marking -> Agree -> End"):
+      val u1 = "Tobey Maguire"
+      val u2 = "SpiderMan"
+      var state = transition(sm.init(List(u1,u2)), u1, Event.FormComplete(0, 0.5, GameSettings(9,9,Normal,0.5), Black))
+      
+      state = transition(state, u1, Event.Playing(PlayStone(S(0,0,Black))))
+      state = transition(state, u2, Event.Playing(PlayStone(S(8,8,White))))
+      
+
+      state = transition(state, u1, Event.Playing(Pass))
+      assert(state.phase.isInstanceOf[GamePhase.Playing]) 
+      state = transition(state, u2, Event.Playing(Pass))
+      assert(state.phase.isInstanceOf[GamePhase.ChoosingAliveOrDead], "Should be in Marking phase")
+      
+
+      state = transition(state, u1, Event.markingAliveOrDead(MarkingMove.markStone(S(0,0,Black))))
+      state.phase match
+        case GamePhase.ChoosingAliveOrDead(_, dead, _, _) => assert(dead.flatten.contains(S(0,0,Black)))
+        case _ => fail("Wrong phase")
+
+
+      state = transition(state, u1, Event.markingAliveOrDead(MarkingMove.Agree))
+      state.phase match
+        case GamePhase.ChoosingAliveOrDead(_, _, agreeing, _) => assert(agreeing.contains(u1))
+        case _ => fail("Wrong phase")
+
+      state = transition(state, u2, Event.markingAliveOrDead(MarkingMove.Agree))
+      assert(state.phase.isInstanceOf[GamePhase.Endgame], "Should be in Endgame")
+      
+
+      state.phase match
+        case GamePhase.Endgame(winner, _) => assert(winner == White)
+        case _ => fail("Endgame incorrect")
+
+    test("Transitions: Marking -> Disagree -> Resume Playing"):
+      val u1 = "Ada Lovelace"
+      val u2 = "Alan Turing"
+      var state = transition(sm.init(List(u1,u2)), u1, Event.FormComplete(0, 0.5, GameSettings(9,9,Normal,0.5), Black))
+      state = transition(state, u1, Event.Playing(Pass))
+      state = transition(state, u2, Event.Playing(Pass))
+      
+      assert(state.phase.isInstanceOf[GamePhase.ChoosingAliveOrDead])
+      
+      state = transition(state, u1, Event.markingAliveOrDead(MarkingMove.Disagree))
+
+      assert(state.phase.isInstanceOf[GamePhase.Playing])
+      state.phase match
+        case GamePhase.Playing(_, _, turn) => assert(turn == Black, "Turn should revert to state before marking")
+        case _ => fail("Not a Playing Phase")
+
+    test("Endgame: Play Again"):
+      val u1 = "Steve Jobs"
+      val u2 = "Tim Cook"
+      var state = transition(sm.init(List(u1,u2)), u1, Event.FormComplete(0, 0.5, GameSettings(9,9,Normal,0.5), Black))
+
+      state = transition(state, u1, Event.Playing(Resign))
+      assert(state.phase.isInstanceOf[GamePhase.Endgame])
+      
+
+      state = transition(state, u1, Event.playAgain)
+      assert(state.phase == GamePhase.BeforeGameForm)
+      assert(state.board.isEmpty)
+
+    test("Fog Of War Logic"):
+      val u1 = "Napoléon Bonaparte"
+      val u2 = "Sun Tzu"
+      var state = transition(sm.init(List(u1,u2)), u1, Event.FormComplete(0, 0.5, GameSettings(9,9,FogOfWar,0.5), Black))
+      
+
+      val stoneB = S(0,0,Black)
+      val stoneW = S(8,8,White)
+      state = state.copy(board = Seq(stoneB, stoneW))
+      
+      val viewU1 = sm.project(state)(u1)
+      viewU1 match
+        case View.Playing(pv) =>
+          assert(pv.stones.contains(stoneB), "Black should see their own stone")
+          assert(!pv.stones.contains(stoneW), "Black should NOT see White stone far away in Fog")
+          assert(pv.hiddenTerritory.isDefined, "Hidden territory should be calculated")
+        case _ => fail("Wrong View")
+
+      val viewU2 = sm.project(state)(u2)
+      viewU2 match
+        case View.Playing(pv) =>
+          assert(pv.stones.contains(stoneW), "White should see their own stone")
+          assert(!pv.stones.contains(stoneB), "White should NOT see Black stone far away")
+        case _ => fail("Wrong View")
