@@ -184,7 +184,7 @@ class Tests extends WebappSuite[Event, State, View]:
       assert(!newBoard.contains(S(0, 1, White)), "White stone at (0,1) should be gone")
       assert(!newBoard.contains(S(1, 0, White)), "White stone at (1,0) should be gone")
 
-    test("The Ko Rule : placing where a stone got immediatly captured should be forbidden "):
+    test("The Ko Rule : placing where a stone got immediately captured should be forbidden"):
       val u1 = "Viktor Kuncak"
       val u2 = "Parallelism enjoyer"
       val st =sm.init(List(u1,u2))
@@ -417,3 +417,54 @@ class Tests extends WebappSuite[Event, State, View]:
           assert(pv.stones.contains(stoneW), "White should see their own stone")
           assert(!pv.stones.contains(stoneB), "White should NOT see Black stone far away")
         case _ => fail("Wrong View")
+
+    test("Fog of War: Last Move Privacy"):
+      val u1 = "Ninja"
+      val u2 = "Samurai"
+
+      var state = transition(sm.init(List(u1,u2)), u1, Event.FormComplete(0, 0.5, GameSettings(9,9,FogOfWar,0.5), Black))
+      
+ 
+      state = transition(state, u1, Event.Playing(PlayStone(S(0,0,Black))))
+      
+    
+      val viewForP2 = sm.project(state)(u2)
+      
+      viewForP2 match
+        case View.Playing(pv) =>
+          assert(pv.lastPlayedMove == Move.NoMove, 
+            s"Opponent move in fog should be masked as NoMove, but was ${pv.lastPlayedMove}")
+          assert(!pv.stones.contains(S(0,0,Black)), "Stone itself should not be in the list")
+        case _ => fail("Wrong view type")
+    
+    test("Marking Phase: Toggle Logic"):
+      val u1 = "Marker"
+      val u2 = "Checker"
+  
+      var state = transition(sm.init(List(u1,u2)), u1, Event.FormComplete(0, 0.5, GameSettings(9,9,Normal,0.5), Black))
+      
+
+      state = state.copy(board = Seq(S(0,0,Black))) 
+      
+      state = transition(state, u1, Event.Playing(Pass))
+      state = transition(state, u2, Event.Playing(Pass))
+      
+      state = transition(state, u1, Event.markingAliveOrDead(MarkingMove.markStone(S(0,0,Black))))
+      
+      state.phase match 
+        case GamePhase.ChoosingAliveOrDead(_, dead, _, _) => 
+           assert(dead.flatten.contains(S(0,0,Black)), "Stone should be in dead list")
+        case _ => fail("Wrong phase")
+
+      state = state.copy(phase = state.phase match {
+        case p: GamePhase.ChoosingAliveOrDead => 
+             p.copy(moveAvailable = java.time.LocalDateTime.now().minusSeconds(1))
+        case other => other
+      })
+
+      state = transition(state, u1, Event.markingAliveOrDead(MarkingMove.markStone(S(0,0,Black))))
+      
+      state.phase match 
+        case GamePhase.ChoosingAliveOrDead(_, dead, _, _) => 
+           assert(!dead.flatten.contains(S(0,0,Black)), "Stone should be removed from dead list (toggled)")
+        case _ => fail("Wrong phase")
