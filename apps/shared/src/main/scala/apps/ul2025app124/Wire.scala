@@ -295,7 +295,7 @@ object Wire extends AppWire[Event, View]:
       obj("userId").str,
       obj("capturedStones").num.toInt,
       obj("territory").num.toInt,
-      obj("totalScore").num.toInt,
+      obj("totalScore").num,
       decodeColor(obj("color").str)
     )
 
@@ -505,14 +505,14 @@ object Wire extends AppWire[Event, View]:
             st("Id1").str,
             st("capturedStones1").num.toInt,
             st("territory1").num.toInt,
-            st("totalScore1").num.toInt,
+            st("totalScore1").num,
             decodeColor(st("Color1").str)
           )
           val other = PlayerScore(
             st("Id2").str,
             st("capturedStones2").num.toInt,
             st("territory2").num.toInt,
-            st("totalScore2").num.toInt,
+            st("totalScore2").num,
             decodeColor(st("Color2").str)
           )
           val stones = decodeStones(st("Stones").arr)
