@@ -5,18 +5,20 @@ import java.time.LocalDateTime
 
 /** The different views that can be sent to the client. */
 enum View:
-    /** The view when the game is in progress. */
-    case Playing(state: PlayingView)
-    /** 
-     * The view when setting up the game.
-     * One player sees the form, the other waits.
-     */
-    case CreatingGame(isGameCreator: Boolean) 
-    /** The view when players are selecting dead stones at the end of the game. */
-    case SelectingDeadStones(state: SelectingStonesView)
-    /** The final score screen. */
-    case GameFinished(state: finishedGameView)
+  /** The view when the game is in progress. */
+  case Playing(state: PlayingView)
 
+  /**
+   * The view when setting up the game.
+   * One player sees the form, the other waits.
+   */
+  case CreatingGame(isGameCreator: Boolean)
+
+  /** The view when players are selecting dead stones at the end of the game. */
+  case SelectingDeadStones(state: SelectingStonesView)
+
+  /** The final score screen. */
+  case GameFinished(state: finishedGameView)
 
 /**
  * Represents the view of the state of the game board and players during the playing phase.
@@ -29,13 +31,13 @@ enum View:
  * @param hiddenTerritory Coordinates hidden by fog of war, if applicable.
  */
 case class PlayingView(
-    settings: GameSettings,
-    viewingPlayer: Player,
-    otherPlayer: Player,
-    playerThatMustPlay: PlayerColor,
-    stones: Seq[Stone],
-    lastPlayedMove: Move,
-    hiddenTerritory: Option[Seq[Coordinates]]
+  settings: GameSettings,
+  viewingPlayer: Player,
+  otherPlayer: Player,
+  playerThatMustPlay: PlayerColor,
+  stones: Seq[Stone],
+  lastPlayedMove: Move,
+  hiddenTerritory: Option[Seq[Coordinates]]
 )
 
 /**
@@ -47,11 +49,11 @@ case class PlayingView(
  * @param deadStones Stones currently considered dead.
  */
 case class SelectingStonesView(
-    settings: GameSettings,
-    viewingPlayer: PlayerSelecting,
-    otherPlayer: PlayerSelecting,
-    aliveStone: Seq[Stone],
-    deadStones: Seq[Stone],
+  settings: GameSettings,
+  viewingPlayer: PlayerSelecting,
+  otherPlayer: PlayerSelecting,
+  aliveStone: Seq[Stone],
+  deadStones: Seq[Stone]
 )
 
 /**
@@ -63,11 +65,11 @@ case class SelectingStonesView(
  * @param winner The color of the winning player.
  */
 case class finishedGameView(
-    settings: GameSettings,
-    viewingPlayer: PlayerScore,
-    otherPlayer: PlayerScore,
-    stones: Seq[Stone],
-    winner: PlayerColor,
+  settings: GameSettings,
+  viewingPlayer: PlayerScore,
+  otherPlayer: PlayerScore,
+  stones: Seq[Stone],
+  winner: PlayerColor
 )
 
 /**
@@ -76,10 +78,10 @@ case class finishedGameView(
  * @param capturedStones Number of stones captured by this player.
  * @param color The color of stones this player plays.
  */
-case class Player( 
-    userId: UserId,
-    capturedStones: Int,
-    color: PlayerColor
+case class Player(
+  userId: UserId,
+  capturedStones: Int,
+  color: PlayerColor
 )
 
 /**
@@ -90,10 +92,10 @@ case class Player(
  * @param hasValidated Whether the player has agreed to the current selection.
  */
 case class PlayerSelecting(
-    userId: UserId,
-    capturedStones: Int,
-    color: PlayerColor,
-    hasValidated: Boolean
+  userId: UserId,
+  capturedStones: Int,
+  color: PlayerColor,
+  hasValidated: Boolean
 )
 
 /**
@@ -105,22 +107,22 @@ case class PlayerSelecting(
  * @param color The player's color.
  */
 case class PlayerScore(
-    userId: UserId,
-    capturedStones: Int,
-    territory: Int,
-    totalScore: Double,
-    color: PlayerColor
+  userId: UserId,
+  capturedStones: Int,
+  territory: Int,
+  totalScore: Double,
+  color: PlayerColor
 )
 
 /** The colors of the stones (Black or White). */
 enum PlayerColor:
-    case Black
-    case White
+  case Black
+  case White
 
-    override def toString(): String = 
-        this match
-            case Black => "Black"
-            case White => "White"
+  override def toString(): String =
+    this match
+      case Black => "Black"
+      case White => "White"
 
 /**
  * Configuration settings for a game.
@@ -130,23 +132,23 @@ enum PlayerColor:
  * @param komi The compensation points given to White. (must be non integer)
  */
 case class GameSettings(
-    width: Int,
-    height: Int,
-    gameMode: GameMode,
-    komi: Double,
+  width: Int,
+  height: Int,
+  gameMode: GameMode,
+  komi: Double
 )
 
 /** Different game modes available. */
 enum GameMode:
-    case Normal
-    /** Stones are only visible if they are near own stones. */
-    case FogOfWar
+  case Normal
 
-    override def toString(): String = 
-        this match
-            case Normal => "Normal"
-            case FogOfWar => "FogOfWar"
-        
+  /** Stones are only visible if they are near own stones. */
+  case FogOfWar
+
+  override def toString(): String =
+    this match
+      case Normal   => "Normal"
+      case FogOfWar => "FogOfWar"
 
 /**
  * A stone on the board.
@@ -167,44 +169,50 @@ case class Coordinates(x: Int, y: Int)
 
 /** Represents a move a player can make. */
 enum Move:
-    case PlayStone(stone: Stone)
-    case Pass
-    case Resign
-    /** Used to represent the state before any move has been made. */
-    case NoMove
+  case PlayStone(stone: Stone)
+  case Pass
+  case Resign
+
+  /** Used to represent the state before any move has been made. */
+  case NoMove
 
 /** Actions available during the dead stone marking phase. */
 enum MarkingMove:
-    /** Mark a stone as dead/alive. */
-    case markStone(stone: Stone)
-    /** Agree to the current arrangement. */
-    case Agree
-    /** Disagree and resume play. */
-    case Disagree
+  /** Mark a stone as dead/alive. */
+  case markStone(stone: Stone)
+
+  /** Agree to the current arrangement. */
+  case Agree
+
+  /** Disagree and resume play. */
+  case Disagree
 
 /** Events that trigger state transitions. */
 enum Event:
-    /** A regular move during gameplay. */
-    case Playing(move: Move)
-    /** 
-     * Event when the game creation form is submitted.
-     * @param penalty Handicap stones.
-     * @param komi Compensation points.
-     * @param gameSettings Board size and mode.
-     * @param wantsToBeColor The preferred color of the creator.
-     */
-    case FormComplete(
-        penalty: Int,
-        komi: Double,
-        gameSettings : GameSettings,
-        wantsToBeColor: PlayerColor,
-    )
-    /** Event during the marking phase. */
-    case markingAliveOrDead(
-        move: MarkingMove
-    )
-    /** Request to play again after game ends. */
-    case playAgain
+  /** A regular move during gameplay. */
+  case Playing(move: Move)
+
+  /**
+   * Event when the game creation form is submitted.
+   * @param penalty Handicap stones.
+   * @param komi Compensation points.
+   * @param gameSettings Board size and mode.
+   * @param wantsToBeColor The preferred color of the creator.
+   */
+  case FormComplete(
+    penalty: Int,
+    komi: Double,
+    gameSettings: GameSettings,
+    wantsToBeColor: PlayerColor
+  )
+
+  /** Event during the marking phase. */
+  case markingAliveOrDead(
+    move: MarkingMove
+  )
+
+  /** Request to play again after game ends. */
+  case playAgain
 
 /**
  * The global state of the application.
@@ -215,51 +223,50 @@ enum Event:
  * @param board The current state of the board.
  */
 case class State(
-  users : Seq[UserId],
-  
-  players : Option[(Player, Player)],
-
-  settings : Option[GameSettings],
-  
+  users: Seq[UserId],
+  players: Option[(Player, Player)],
+  settings: Option[GameSettings],
   phase: GamePhase,
   board: BoardState
 )
 
 /** The different phases of the game lifecycle. */
 enum GamePhase:
-    /** Waiting for game settings form. */
-    case BeforeGameForm
-    
-    /** 
-     * Active gameplay phase.
-     * @param lastMove The last move made.
-     * @param lastState State before the last move (for Ko rule checks).
-     * @param turn Whose turn it is.
-     */
-    case Playing(
-        lastMove : Move,
-        lastState : Option[BoardState],
-        turn: PlayerColor
-    )
-    /**
-     * Phase for agreeing on dead stones after both players pass.
-     * @param moveAvailable Time when next marking move is allowed (cooldown).
-     * @param deadCurrent Stones currently marked as dead.
-     * @param agreeingPlayers Players who have agreed to current marking.
-     * @param turnBeforeMarking Whose turn it was when play stopped.
-     */
-    case ChoosingAliveOrDead(
-        moveAvailable : LocalDateTime,
-        deadCurrent : Seq[Set[Stone]],
-        agreeingPlayers : Seq[UserId],
-        turnBeforeMarking : PlayerColor
-    )
-    /**
-     * Game over state.
-     * @param winner The color of the winner.
-     * @param points The winning score.
-     */
-    case Endgame(
-        winner : PlayerColor,
-        points : Double,
-    )
+  /** Waiting for game settings form. */
+  case BeforeGameForm
+
+  /**
+   * Active gameplay phase.
+   * @param lastMove The last move made.
+   * @param lastState State before the last move (for Ko rule checks).
+   * @param turn Whose turn it is.
+   */
+  case Playing(
+    lastMove: Move,
+    lastState: Option[BoardState],
+    turn: PlayerColor
+  )
+
+  /**
+   * Phase for agreeing on dead stones after both players pass.
+   * @param moveAvailable Time when next marking move is allowed (cooldown).
+   * @param deadCurrent Stones currently marked as dead.
+   * @param agreeingPlayers Players who have agreed to current marking.
+   * @param turnBeforeMarking Whose turn it was when play stopped.
+   */
+  case ChoosingAliveOrDead(
+    moveAvailable: LocalDateTime,
+    deadCurrent: Seq[Set[Stone]],
+    agreeingPlayers: Seq[UserId],
+    turnBeforeMarking: PlayerColor
+  )
+
+  /**
+   * Game over state.
+   * @param winner The color of the winner.
+   * @param points The winning score.
+   */
+  case Endgame(
+    winner: PlayerColor,
+    points: Double
+  )

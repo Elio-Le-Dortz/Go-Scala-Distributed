@@ -1,6 +1,5 @@
 package apps.ul2025app124
 
-
 import cs214.webapp.*
 import ujson.Value
 import scala.util.Try
@@ -14,6 +13,7 @@ import scala.util.Random
  * This includes logic for capturing stones, checking liberties, scoring, and board setup.
  */
 object GoRules:
+
   /**
    * Finds the connected chain of stones of the same color starting from a specific stone.
    *
@@ -21,8 +21,8 @@ object GoRules:
    * @param board The current state of the board.
    * @return A set of stones belonging to the same chain.
    */
-  def getChainFromStone(stoneMarked: Stone, board: BoardState): Set[Stone] = 
-    {val stoneAtCoord = board.iterator.map(s => s.coordinates -> s).toMap
+  def getChainFromStone(stoneMarked: Stone, board: BoardState): Set[Stone] = {
+    val stoneAtCoord = board.iterator.map(s => s.coordinates -> s).toMap
     stoneAtCoord.get(stoneMarked.coordinates) match
       case None => Set.empty
       case Some(start) =>
@@ -41,11 +41,12 @@ object GoRules:
                   Coordinates(c.x, c.y + 1),
                   Coordinates(c.x, c.y - 1)
                 )
-                val sameColorNeighbors = neighborsCoords.flatMap(stoneAtCoord.get).filter(_.owner == owner)
+                val sameColorNeighbors =
+                  neighborsCoords.flatMap(stoneAtCoord.get).filter(_.owner == owner)
                 bfs(sameColorNeighbors ::: rest, seen + c, acc + current)
-                
-        bfs(List(start), Set.empty, Set.empty)}.ensuring(_.forall(board.contains))
 
+        bfs(List(start), Set.empty, Set.empty)
+  }.ensuring(_.forall(board.contains))
 
   /**
    * Removes dead stone chains from the board and counts them as captures.
@@ -55,14 +56,17 @@ object GoRules:
    * @return A tuple containing the new board state and a map of captured stones per player color.
    */
   def removeDeadCurrents(
-      board: BoardState,
-      deadCurrents: Seq[Set[Stone]]
+    board: BoardState,
+    deadCurrents: Seq[Set[Stone]]
   ): (BoardState, Map[PlayerColor, Int]) = {
     require(deadCurrents.flatten.toSet.subsetOf(board.toSet))
     val deadStones = deadCurrents.flatten
 
-    (board.filterNot(stone => deadStones.contains(stone)), deadStones.groupBy(_.owner).view.mapValues(_.size).toMap)}.ensuring{case (newBoard, _)
-    => !newBoard.exists(deadCurrents.flatten.toSet.contains)}
+    (
+      board.filterNot(stone => deadStones.contains(stone)),
+      deadStones.groupBy(_.owner).view.mapValues(_.size).toMap
+    )
+  }.ensuring { case (newBoard, _) => !newBoard.exists(deadCurrents.flatten.toSet.contains) }
 
   /**
    * Attempts to play a stone on the board.
@@ -75,10 +79,10 @@ object GoRules:
    * @return Some((newBoard, capturedCount)) if the move is valid, None otherwise (e.g., suicide).
    */
   def playStone(
-      board: BoardState,
-      stone: Stone,
-      settings: GameSettings
-  ): Option[(BoardState, Int)] = 
+    board: BoardState,
+    stone: Stone,
+    settings: GameSettings
+  ): Option[(BoardState, Int)] =
     val newBoard = board :+ stone
 
     def loop(remaining: Set[Stone], acc: Seq[Set[Stone]]): Seq[Set[Stone]] =
@@ -89,8 +93,9 @@ object GoRules:
         loop(remaining -- chain, acc :+ chain)
 
     val chains = loop(newBoard.toSet, Seq.empty)
-    
-    val opponentDeadChains = chains.filter(c => c.nonEmpty && c.head.owner != stone.owner && isDead(c, newBoard, settings))
+
+    val opponentDeadChains =
+      chains.filter(c => c.nonEmpty && c.head.owner != stone.owner && isDead(c, newBoard, settings))
     val opponentDeadStones = opponentDeadChains.flatten.toSet
     val boardAfterOpponentCapture = newBoard.filterNot(opponentDeadStones.contains)
 
@@ -98,7 +103,7 @@ object GoRules:
     val selfDead = isDead(selfChain, boardAfterOpponentCapture, settings)
     if selfDead then None
     else Some(boardAfterOpponentCapture, opponentDeadStones.size)
-    
+
   /**
    * Checks if a chain of stones is dead (has no liberties).
    *
@@ -108,21 +113,21 @@ object GoRules:
    * @return true if the chain has no liberties, false otherwise.
    */
   def isDead(chain: Set[Stone], board: BoardState, settings: GameSettings): Boolean =
-    {require(chain.subsetOf(board.toSet))
+    require(chain.subsetOf(board.toSet))
     val occupied = board.map(_.coordinates).toSet
 
     def neighbors(c: Coordinates): List[Coordinates] =
       List(
-          Coordinates(c.x + 1, c.y),
-          Coordinates(c.x - 1, c.y),
-          Coordinates(c.x, c.y + 1),
-          Coordinates(c.x, c.y - 1)
-        ).filter(n => n.x >= 0 && n.x < settings.width && n.y >= 0 && n.y < settings.height)
+        Coordinates(c.x + 1, c.y),
+        Coordinates(c.x - 1, c.y),
+        Coordinates(c.x, c.y + 1),
+        Coordinates(c.x, c.y - 1)
+      ).filter(n => n.x >= 0 && n.x < settings.width && n.y >= 0 && n.y < settings.height)
 
     val isAlive = chain.exists { s =>
-          neighbors(s.coordinates).exists(n => !occupied.contains(n))
-        }
-    !isAlive}
+      neighbors(s.coordinates).exists(n => !occupied.contains(n))
+    }
+    !isAlive
 
   /**
    * Calculates the territory score for each player using flood filling.
@@ -134,9 +139,9 @@ object GoRules:
    * @return A map of total score (captured + territory + komi) for each player color.
    */
   def calculatePoints(
-      board: BoardState,
-      settings: GameSettings,
-      players: (Player, Player)
+    board: BoardState,
+    settings: GameSettings,
+    players: (Player, Player)
   ): Map[PlayerColor, Double] =
     val occupied = board.map(s => s.coordinates -> s.owner).toMap
 
@@ -148,19 +153,28 @@ object GoRules:
         Coordinates(c.x, c.y - 1)
       ).filter(n => n.x >= 0 && n.x < settings.width && n.y >= 0 && n.y < settings.height)
 
-    def floodRegion(start: Coordinates, seen: Set[Coordinates]): (Set[Coordinates], Set[PlayerColor]) =
+    def floodRegion(
+      start: Coordinates,
+      seen: Set[Coordinates]
+    ): (Set[Coordinates], Set[PlayerColor]) =
 
-      def loop(queue: List[Coordinates], visited: Set[Coordinates], borders: Set[PlayerColor]): (Set[Coordinates], Set[PlayerColor]) =
+      def loop(
+        queue: List[Coordinates],
+        visited: Set[Coordinates],
+        borders: Set[PlayerColor]
+      ): (Set[Coordinates], Set[PlayerColor]) =
         queue match
           case Nil => (visited, borders)
           case coord :: rest =>
             if visited.contains(coord) then loop(rest, visited, borders)
             else
-              val (nextQueue, newBorders) = neighbors(coord).foldLeft((rest, borders)) { case ((q, b), n) =>
-                occupied.get(n) match
-                  case Some(color) => (q, b + color)
-                  case None => if visited.contains(n) || q.contains(n) then (q, b) else (n :: q, b)
-              }
+              val (nextQueue, newBorders) =
+                neighbors(coord).foldLeft((rest, borders)) { case ((q, b), n) =>
+                  occupied.get(n) match
+                    case Some(color) => (q, b + color)
+                    case None => if visited.contains(n) || q.contains(n) then (q, b)
+                      else (n :: q, b)
+                }
               loop(nextQueue, visited + coord, newBorders)
       loop(List(start), seen, Set.empty)
 
@@ -185,18 +199,22 @@ object GoRules:
       yield c).toSet
 
     val territory = scan(emptyCoords, Map.empty).view.mapValues(_.toDouble).toMap
-    val pointsWithKomi = territory.updated(PlayerColor.White, territory.getOrElse(PlayerColor.White, 0.0) + settings.komi)
-    .updated(PlayerColor.Black, territory.getOrElse(PlayerColor.Black, 0.0))
-    List(players._1, players._2).map(p => p.color match
-      case PlayerColor.Black => PlayerColor.Black -> (p.capturedStones + pointsWithKomi.getOrElse(PlayerColor.Black, 0.0))
-      case PlayerColor.White => PlayerColor.White -> (p.capturedStones + pointsWithKomi.getOrElse(PlayerColor.White, 0.0))
+    val pointsWithKomi = territory.updated(
+      PlayerColor.White,
+      territory.getOrElse(PlayerColor.White, 0.0) + settings.komi
+    )
+      .updated(PlayerColor.Black, territory.getOrElse(PlayerColor.Black, 0.0))
+    List(players._1, players._2).map(p =>
+      p.color match
+        case PlayerColor.Black =>
+          PlayerColor.Black -> (p.capturedStones + pointsWithKomi.getOrElse(PlayerColor.Black, 0.0))
+        case PlayerColor.White =>
+          PlayerColor.White -> (p.capturedStones + pointsWithKomi.getOrElse(PlayerColor.White, 0.0))
     ).toMap
-
 
   /**
    * Generates a board with random penalty stones placed.
    * Note : to fairly select positions at random, the algorithm used is a Knuth's Algorithm S
-   * 
    *
    * @param width Board width.
    * @param height Board height.
@@ -204,19 +222,19 @@ object GoRules:
    * @return A list of stones representing the initial board state.
    */
   def boardWithRandomPenaltyStones(
-      width: Int,
-      height: Int,
-      penalty: Int
-  ): BoardState ={
+    width: Int,
+    height: Int,
+    penalty: Int
+  ): BoardState = {
     require(penalty <= width * height, "Penalty stones exceed board capacity")
     require(penalty >= 0, "Penalty stones cannot be negative")
     require(width > 0 && height > 0, "Board dimensions must be positive")
     val rand = new Random()
-    
+
     val totalpositions = width * height
     var toPlace = penalty
-    
-    var stones : List[Stone] = List()
+
+    var stones: List[Stone] = List()
 
     var y = 0
     while y < height do
@@ -225,14 +243,13 @@ object GoRules:
         val restPositions = totalpositions - (y * width + x)
         val prob = toPlace.toDouble / restPositions.toDouble
         if rand.nextDouble() < prob then
-          stones = Stone(Coordinates(x, y), PlayerColor.Black ) :: stones
+          stones = Stone(Coordinates(x, y), PlayerColor.Black) :: stones
           toPlace -= 1
         x += 1
       y += 1
-    
+
     stones
   }.ensuring(_.size == penalty)
-  
 
 /**
  * The main game logic state machine for the Go web application.
@@ -243,12 +260,12 @@ class Logic extends server.StateMachine[Event, State, View]:
   val appInfo: AppInfo = AppInfo(
     id = "ul2025app124",
     name = "Go",
-    description = "A simple Go webapp implementation supporting 2 players with basic rules. Has two modes: normal and fog of war. Using player decision for dead/alive marking.",
+    description =
+      "A simple Go webapp implementation supporting 2 players with basic rules. Has two modes: normal and fog of war. Using player decision for dead/alive marking.",
     year = 2025
   )
 
   override val wire = apps.ul2025app124.Wire
-  
 
   /**
    * Initializes the game state.
@@ -256,7 +273,7 @@ class Logic extends server.StateMachine[Event, State, View]:
    * @return The initial state.
    * @throws Exception if player count is not exactly 2.
    */
-  override def init(clients: Seq[UserId]): State = 
+  override def init(clients: Seq[UserId]): State =
     if clients.length != 2 then
       throw new Exception("This game requires exactly 2 players to start.")
     State(
@@ -273,9 +290,9 @@ class Logic extends server.StateMachine[Event, State, View]:
    * @param userId The ID of the user requesting the view.
    * @return The view state for the user.
    */
-  override def project(state: State)(userId: UserId): View = 
+  override def project(state: State)(userId: UserId): View =
     state.phase match
-      case GamePhase.BeforeGameForm => 
+      case GamePhase.BeforeGameForm =>
         projectBeforeGameForm(state, userId)
       case GamePhase.Playing(lastMove, lastState, turn) =>
         projectPlaying(state, userId, lastMove, turn)
@@ -288,36 +305,44 @@ class Logic extends server.StateMachine[Event, State, View]:
     val tosend = View.CreatingGame(userId == state.users.head)
     tosend
 
-  private def projectPlaying(state: State, userId: UserId, lastMove: Move, turn: PlayerColor): View =
+  private def projectPlaying(
+    state: State,
+    userId: UserId,
+    lastMove: Move,
+    turn: PlayerColor
+  ): View =
     val (viewingPlayer, otherPlayer) = getPlayers(state, userId)
-    
-    def isVisible(x:Int, y:Int):Boolean = state.settings.get.gameMode match
-      case GameMode.FogOfWar => 
-        state.board.exists(stone => math.abs(stone.coordinates.x - x) <= 1 && math.abs(stone.coordinates.y - y) <= 1 && stone.owner == viewingPlayer.color )
-      case GameMode.Normal => 
+
+    def isVisible(x: Int, y: Int): Boolean = state.settings.get.gameMode match
+      case GameMode.FogOfWar =>
+        state.board.exists(stone =>
+          math.abs(stone.coordinates.x - x) <= 1 && math.abs(stone.coordinates.y - y) <= 1 && stone
+            .owner == viewingPlayer.color
+        )
+      case GameMode.Normal =>
         true
 
-    val hiddenTerritory = 
+    val hiddenTerritory =
       if state.settings.get.gameMode == GameMode.Normal then None
-      else 
+      else
         Some(
           for
             x <- 0 until state.settings.get.width
             y <- 0 until state.settings.get.height
             if !isVisible(x, y)
-          yield Coordinates(x, y) 
+          yield Coordinates(x, y)
         )
-        
+
     val lastMoveToShow = lastMove match
       case Move.NoMove => Move.NoMove
-      case Move.Pass => Move.Pass
+      case Move.Pass   => Move.Pass
       case Move.Resign => Move.Resign
       case Move.PlayStone(stone) =>
         if isVisible(stone.coordinates.x, stone.coordinates.y) then
           Move.PlayStone(stone)
         else
           Move.NoMove // Hide
-    
+
     View.Playing(PlayingView(
       settings = state.settings.get,
       viewingPlayer = viewingPlayer,
@@ -328,72 +353,88 @@ class Logic extends server.StateMachine[Event, State, View]:
       hiddenTerritory = hiddenTerritory
     ))
 
-  private def projectChoosingAliveOrDead(state: State, userId: UserId, deadChains: Seq[Set[Stone]]): View =
-     val selectingPlayers = state.players match
-          case Some(p1,p2) =>
-            List(
-                PlayerSelecting(
-                p1.userId,
-                p1.capturedStones,
-                p1.color,
-                state.phase match { case GamePhase.ChoosingAliveOrDead(_, _, agreeing, _) => agreeing.contains(p1.userId); case _ => false }
-              ),
-              PlayerSelecting(
-                p2.userId,
-                p2.capturedStones,
-                p2.color,
-                state.phase match { case GamePhase.ChoosingAliveOrDead(_, _, agreeing, _) => agreeing.contains(p2.userId); case _ => false }
-              )
-            )
-          case _ => throw new Exception("Both players must be present in ChoosingAliveOrDead phase")
+  private def projectChoosingAliveOrDead(
+    state: State,
+    userId: UserId,
+    deadChains: Seq[Set[Stone]]
+  ): View =
+    val selectingPlayers = state.players match
+      case Some(p1, p2) =>
+        List(
+          PlayerSelecting(
+            p1.userId,
+            p1.capturedStones,
+            p1.color,
+            state.phase match
+              case GamePhase.ChoosingAliveOrDead(_, _, agreeing, _) => agreeing.contains(p1.userId);
+              case _                                                => false
+          ),
+          PlayerSelecting(
+            p2.userId,
+            p2.capturedStones,
+            p2.color,
+            state.phase match
+              case GamePhase.ChoosingAliveOrDead(_, _, agreeing, _) => agreeing.contains(p2.userId);
+              case _                                                => false
+          )
+        )
+      case _ => throw new Exception("Both players must be present in ChoosingAliveOrDead phase")
 
-     View.SelectingDeadStones(
+    View.SelectingDeadStones(
       SelectingStonesView(
         settings = state.settings.get,
-        viewingPlayer = selectingPlayers.filter(p=>p.userId == userId).head,
-        otherPlayer = selectingPlayers.filter(p=>p.userId != userId).head,
+        viewingPlayer = selectingPlayers.filter(p => p.userId == userId).head,
+        otherPlayer = selectingPlayers.filter(p => p.userId != userId).head,
         aliveStone = state.board.filter(stone => !deadChains.flatten.contains(stone)),
         deadStones = deadChains.flatten
       )
     )
 
-  private def projectEndgame(state: State, userId: UserId, winner: PlayerColor, points: Double): View =
+  private def projectEndgame(
+    state: State,
+    userId: UserId,
+    winner: PlayerColor,
+    points: Double
+  ): View =
     val pointsMap = GoRules.calculatePoints(state.board, state.settings.get, state.players.get)
     val scorePlayers = state.players match
-      case Some(p1,p2) =>
+      case Some(p1, p2) =>
         List(
-            PlayerScore(
+          PlayerScore(
             p1.userId,
             p1.capturedStones,
-            (pointsMap.getOrElse(p1.color, 0.0) - p1.capturedStones - (if p1.color == PlayerColor.White then state.settings.get.komi else 0)).toInt,
-            pointsMap.getOrElse(p1.color,0.0),
+            (pointsMap.getOrElse(p1.color, 0.0) - p1.capturedStones - (if p1.color == PlayerColor.White
+                                                                       then state.settings.get.komi
+                                                                       else 0)).toInt,
+            pointsMap.getOrElse(p1.color, 0.0),
             p1.color
           ),
           PlayerScore(
             p2.userId,
             p2.capturedStones,
-            (pointsMap.getOrElse(p2.color,0.0) - p2.capturedStones - (if p2.color == PlayerColor.White then state.settings.get.komi else 0)).toInt,
+            (pointsMap.getOrElse(p2.color, 0.0) - p2.capturedStones - (if p2.color == PlayerColor.White
+                                                                       then state.settings.get.komi
+                                                                       else 0)).toInt,
             pointsMap.getOrElse(p2.color, 0.0),
             p2.color
           )
         )
       case _ => throw new Exception("Both players must be present in Endgame phase")
-    
+
     // Handle endgame view
     View.GameFinished(
       finishedGameView(
         settings = state.settings.get,
-        viewingPlayer = scorePlayers.filter(p=>p.userId == userId).head,
-        otherPlayer = scorePlayers.filter(p=>p.userId != userId).head,
+        viewingPlayer = scorePlayers.filter(p => p.userId == userId).head,
+        otherPlayer = scorePlayers.filter(p => p.userId != userId).head,
         stones = state.board,
         winner = winner
       )
     )
-    
 
   private def getPlayers(state: State, userId: UserId): (Player, Player) =
     state.players match
-      case Some(p1,p2) =>
+      case Some(p1, p2) =>
         if p1.userId == userId then (p1, p2)
         else (p2, p1)
       case _ => throw new Exception("Both players must be present")
@@ -411,7 +452,7 @@ class Logic extends server.StateMachine[Event, State, View]:
         case Event.FormComplete(penalty, komi, gameSettings, player1Color) =>
           handleFormComplete(state, userId, penalty, komi, gameSettings, player1Color)
 
-        case Event.Playing(move) => 
+        case Event.Playing(move) =>
           handlePlaying(state, userId, move)
 
         case Event.markingAliveOrDead(markingMove) =>
@@ -420,12 +461,19 @@ class Logic extends server.StateMachine[Event, State, View]:
         case Event.playAgain =>
           handlePlayAgain(state)
 
-  private def handleFormComplete(state: State, userId: UserId, penalty: Int, komi: Double, gameSettings: GameSettings, player1Color: PlayerColor): Seq[Action[State]] =
-    if(state.phase != GamePhase.BeforeGameForm) then
+  private def handleFormComplete(
+    state: State,
+    userId: UserId,
+    penalty: Int,
+    komi: Double,
+    gameSettings: GameSettings,
+    player1Color: PlayerColor
+  ): Seq[Action[State]] =
+    if state.phase != GamePhase.BeforeGameForm then
       List(Action.Alert("Game has already started!"))
-    else if(penalty <0) then
+    else if penalty < 0 then
       List(Action.Alert("Penalty cannot be negative!"))
-    else if gameSettings.width <=0 || gameSettings.height <=0 then
+    else if gameSettings.width <= 0 || gameSettings.height <= 0 then
       List(Action.Alert("Board dimensions must be positive!"))
     else if komi == komi.toInt then
       List(Action.Alert("Komi must not be a integer (e.g., 6.5, 7.5)!"))
@@ -437,7 +485,7 @@ class Logic extends server.StateMachine[Event, State, View]:
         komi
       )
 
-      val board = 
+      val board =
         if penalty == 0 then Seq()
         else
           GoRules.boardWithRandomPenaltyStones(
@@ -445,9 +493,10 @@ class Logic extends server.StateMachine[Event, State, View]:
             settings.height,
             penalty
           )
-      
-      val player1 = Player(userId,0, player1Color)
-      val player2Color = if player1Color == PlayerColor.Black then PlayerColor.White else PlayerColor.Black
+
+      val player1 = Player(userId, 0, player1Color)
+      val player2Color =
+        if player1Color == PlayerColor.Black then PlayerColor.White else PlayerColor.Black
       val player2 = Player(
         state.users.filter(_ != userId).head,
         0,
@@ -474,31 +523,39 @@ class Logic extends server.StateMachine[Event, State, View]:
     state.phase match
       case GamePhase.Playing(lastMove, lastState, turn) =>
         val players = List(state.players.get._1, state.players.get._2)
-        
-        if players.exists(p => p.userId == userId && p.color != turn)  then
+
+        if players.exists(p => p.userId == userId && p.color != turn) then
           List(Action.Alert("It's not your turn!"))
         else
           move match
             case Move.PlayStone(stone) =>
               handlePlayStone(state, lastState, turn, players, move, stone)
-            
+
             case Move.Pass =>
               handlePass(state, lastMove, turn)
-            
+
             case Move.Resign =>
               handleResign(state, turn)
-            
+
             case Move.NoMove =>
               List(Action.Alert("Invalid move: NoMove"))
-      
+
       case _ =>
         List(Action.Alert("Game is not in playing phase!"))
 
-  private def handlePlayStone(state: State, lastState: Option[BoardState], turn: PlayerColor, players: Seq[Player], move: Move, stone: Stone): Seq[Action[State]] =
+  private def handlePlayStone(
+    state: State,
+    lastState: Option[BoardState],
+    turn: PlayerColor,
+    players: Seq[Player],
+    move: Move,
+    stone: Stone
+  ): Seq[Action[State]] =
     if stone.owner != turn then
       List(Action.Alert("It's not your turn! (stone color mismatch)"))
-    else if stone.coordinates.x <0 || stone.coordinates.x >= state.settings.get.width ||
-        stone.coordinates.y <0 || stone.coordinates.y >= state.settings.get.height then
+    else if stone.coordinates.x < 0 || stone.coordinates.x >= state.settings.get.width ||
+      stone.coordinates.y < 0 || stone.coordinates.y >= state.settings.get.height
+    then
       List(Action.Alert("Stone coordinates out of bounds!"))
     else if state.board.exists(s => s.coordinates == stone.coordinates) then
       List(Action.Alert("There is already a stone at that position!"))
@@ -506,17 +563,15 @@ class Logic extends server.StateMachine[Event, State, View]:
       val afterMove = GoRules.playStone(state.board, stone, state.settings.get)
       if afterMove.isEmpty then
         List(Action.Alert("Invalid move!"))
-      else if !lastState.isEmpty && afterMove.get._1.toSet == lastState.get.toSet  then 
+      else if !lastState.isEmpty && afterMove.get._1.toSet == lastState.get.toSet then
         List(Action.Alert("Invalid move : Ko!"))
       else
         val nextTurn = if turn == PlayerColor.Black then PlayerColor.White else PlayerColor.Black
-        val nextPlayers = players.map(p => 
-          if p.color == turn then {
+        val nextPlayers = players.map(p =>
+          if p.color == turn then
             p.copy(capturedStones = p.capturedStones + afterMove.get._2)
-          }
           else p
         )
-
 
         List(
           Action.Render[State](
@@ -528,11 +583,12 @@ class Logic extends server.StateMachine[Event, State, View]:
               ),
               board = afterMove.get._1,
               players = Some(
-                  nextPlayers(0),
-                  nextPlayers(1)
+                nextPlayers(0),
+                nextPlayers(1)
+              )
             )
           )
-          ))
+        )
 
   private def handlePass(state: State, lastMove: Move, turn: PlayerColor): Seq[Action[State]] =
     if lastMove == Move.Pass then
@@ -546,9 +602,10 @@ class Logic extends server.StateMachine[Event, State, View]:
               deadCurrent = Nil,
               agreeingPlayers = Seq(),
               turnBeforeMarking = nextTurn
+            )
           )
         )
-      ))
+      )
     else
       val nextTurn = if turn == PlayerColor.Black then PlayerColor.White else PlayerColor.Black
       List(
@@ -567,11 +624,11 @@ class Logic extends server.StateMachine[Event, State, View]:
     val winner = if turn == PlayerColor.Black then PlayerColor.White else PlayerColor.Black
     val points = GoRules.calculatePoints(state.board, state.settings.get, state.players.get)
     val newState = state.copy(
-          phase = GamePhase.Endgame(
-            winner = winner,
-            points = points.getOrElse(winner, 0) 
-          )
-        )
+      phase = GamePhase.Endgame(
+        winner = winner,
+        points = points.getOrElse(winner, 0)
+      )
+    )
     List(
       Action.Alert(s"${turn.toString()} resigned! ${winner.toString()} wins!"),
       Action.Render[State](
@@ -579,13 +636,19 @@ class Logic extends server.StateMachine[Event, State, View]:
       )
     )
 
-  private def handleMarkingAliveOrDead(state: State, userId: UserId, markingMove: MarkingMove): Seq[Action[State]] =
+  private def handleMarkingAliveOrDead(
+    state: State,
+    userId: UserId,
+    markingMove: MarkingMove
+  ): Seq[Action[State]] =
     state.phase match
       case GamePhase.ChoosingAliveOrDead(moveAvailable, deadCurrent, agreeing, turnBeforeMarking) =>
         markingMove match
           case MarkingMove.Disagree =>
             List(
-              Action.Alert(s"${userId} disagreed with the current marking. Resuming game from before marking."),
+              Action.Alert(
+                s"${userId} disagreed with the current marking. Resuming game from before marking."
+              ),
               Action.Render[State](
                 state.copy(
                   phase = GamePhase.Playing(
@@ -594,8 +657,9 @@ class Logic extends server.StateMachine[Event, State, View]:
                     turn = turnBeforeMarking
                   ),
                   board = state.board
+                )
               )
-            ))
+            )
 
           case MarkingMove.Agree =>
             if agreeing.contains(userId) then
@@ -616,21 +680,35 @@ class Logic extends server.StateMachine[Event, State, View]:
             else
               // Second player agrees, finish marking
               val (newBoard, pointsMap) = GoRules.removeDeadCurrents(state.board, deadCurrent)
-              val players = List(state.players.get._1, state.players.get._2).map(p => 
+              val players = List(state.players.get._1, state.players.get._2).map(p =>
                 p.color match
-                  case PlayerColor.Black => p.copy(capturedStones = pointsMap.getOrElse(PlayerColor.White, 0) + p.capturedStones)
-                  case PlayerColor.White => p.copy(capturedStones = pointsMap.getOrElse(PlayerColor.Black, 0) + p.capturedStones)
+                  case PlayerColor.Black => p.copy(capturedStones =
+                      pointsMap.getOrElse(PlayerColor.White, 0) + p.capturedStones
+                    )
+                  case PlayerColor.White => p.copy(capturedStones =
+                      pointsMap.getOrElse(PlayerColor.Black, 0) + p.capturedStones
+                    )
               )
-              val points = GoRules.calculatePoints(newBoard, state.settings.get, (players.head, players.tail.head))
-            
+              val points = GoRules.calculatePoints(
+                newBoard,
+                state.settings.get,
+                (players.head, players.tail.head)
+              )
+
               val (winnerColor, winnerPoints) =
-                if points.getOrElse(PlayerColor.Black, 0.0) > points.getOrElse(PlayerColor.White, 0.0) then
+                if points.getOrElse(PlayerColor.Black, 0.0) > points.getOrElse(
+                    PlayerColor.White,
+                    0.0
+                  )
+                then
                   (PlayerColor.Black, points.getOrElse(PlayerColor.Black, 0.0))
                 else
                   (PlayerColor.White, points.getOrElse(PlayerColor.White, 0.0))
 
               List(
-                Action.Alert(s"Marking finished! ${winnerColor.toString()} wins with ${winnerPoints} points."),
+                Action.Alert(
+                  s"Marking finished! ${winnerColor.toString()} wins with ${winnerPoints} points."
+                ),
                 Action.Render[State](
                   state.copy(
                     phase = GamePhase.Endgame(
@@ -641,24 +719,25 @@ class Logic extends server.StateMachine[Event, State, View]:
                     players = Some(
                       players(0),
                       players(1)
-                  ))
+                    )
+                  )
                 )
               )
-            
+
           case MarkingMove.markStone(stoneMarked) =>
-            if java.time.LocalDateTime.now().compareTo(moveAvailable) <= 0  then
+            if java.time.LocalDateTime.now().compareTo(moveAvailable) <= 0 then
               List()
             else
               val chainMarked = GoRules.getChainFromStone(stoneMarked, state.board)
               if chainMarked.isEmpty then
                 List()
               else
-                val newDeadChains = 
+                val newDeadChains =
                   if deadCurrent.exists(chain => chain == chainMarked) then
                     deadCurrent.filterNot(chain => chain == chainMarked)
                   else
                     deadCurrent :+ chainMarked
-                
+
                 List(
                   Action.Render[State](
                     state.copy(
@@ -671,7 +750,7 @@ class Logic extends server.StateMachine[Event, State, View]:
                     )
                   )
                 )
-      
+
       case _ =>
         List(Action.Alert("Game is not in alive/dead marking phase!"))
 
