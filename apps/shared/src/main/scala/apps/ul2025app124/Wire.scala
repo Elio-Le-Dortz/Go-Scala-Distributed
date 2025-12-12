@@ -8,6 +8,11 @@ import scala.collection.mutable.ArrayBuffer
 import ujson.Value
 import ujson.{Obj, Arr, Str, Num}
 
+
+/**
+ * The Wire object handles the serialization (encoding) and deserialization (decoding)
+ * of Events and Views for the Go game application using ujson.
+ */
 object Wire extends AppWire[Event, View]:
   import Event.*
   import Move.*
@@ -16,30 +21,82 @@ object Wire extends AppWire[Event, View]:
   import GameMode.*
   import MarkingMove.*
 
-  // --- Encode helpers ----------------------------------------------------
+ // --- Encode helpers ----------------------------------------------------
+
+  /**
+   * Encodes a Coordinates object into a JSON object.
+   *
+   * @param c The coordinates to encode.
+   * @return A JSON object with keys "x" and "y".
+   */
   def encodeCoordinates(c: Coordinates): Value =
     Obj(("x", Num(c.x)), ("y", Num(c.y)))
 
+  /**
+   * Encodes a Stone object into a JSON object.
+   *
+   * @param stone The stone to encode.
+   * @return A JSON object containing "StoneX", "StoneY", and the "owner" color string.
+   */
   def encodeStone(stone: Stone): Value =
     Obj(("StoneX", Num(stone.coordinates.x)),
         ("StoneY", Num(stone.coordinates.y)),
         ("owner", Str(stone.owner.toString())))
 
+  /**
+   * Encodes a sequence of stones into a flattened JSON array.
+   * The format is [x1, y1, owner1, x2, y2, owner2, ...].
+   *
+   * @param stones The sequence of stones to encode.
+   * @return A ujson.Arr containing a flattened representation of the stones.
+   */
   def encodeStones(stones: Seq[Stone]): Value =
     Arr(ArrayBuffer.from(stones.flatMap(s => Seq(Num(s.coordinates.x), Num(s.coordinates.y), Str(s.owner.toString())))))
 
+  /**
+   * Encodes a Player object containing basic game info.
+   *
+   * @param p The player to encode.
+   * @return A JSON object with "userId", "capturedStones", and "color".
+   */
   def encodePlayer(p: Player): Value =
     Obj(("userId", Str(p.userId)), ("capturedStones", Num(p.capturedStones)), ("color", Str(p.color.toString())))
 
+  /**
+   * Encodes a PlayerSelecting object used during the stone selection phase.
+   * Includes validation status.
+   *
+   * @param p The PlayerSelecting object.
+   * @return A JSON object including "hasValidated" boolean.
+   */
   def encodePlayerSelecting(p: PlayerSelecting): Value =
     Obj(("userId", Str(p.userId)), ("capturedStones", Num(p.capturedStones)), ("color", Str(p.color.toString())), ("hasValidated", ujson.Bool(p.hasValidated)))
 
+  /**
+   * Encodes a PlayerScore object for the end-game view.
+   * Includes territory counts and total score.
+   *
+   * @param p The PlayerScore object.
+   * @return A JSON object including "territory" and "totalScore".
+   */
   def encodePlayerScore(p: PlayerScore): Value =
     Obj(("userId", Str(p.userId)), ("capturedStones", Num(p.capturedStones)), ("territory", Num(p.territory)), ("totalScore", Num(p.totalScore)), ("color", Str(p.color.toString())))
 
+  /**
+   * Encodes the game settings.
+   *
+   * @param s The GameSettings object.
+   * @return A JSON object with "width", "height", "gameMode", and "komi".
+   */
   def encodeGameSettings(s: GameSettings): Value =
     Obj(("width", Num(s.width)), ("height", Num(s.height)), ("gameMode", Str(s.gameMode.toString())), ("komi", Num(s.komi)))
 
+  /**
+   * Encodes a Move (PlayStone, Pass, Resign, NoMove).
+   *
+   * @param move The Move ADT to encode.
+   * @return A JSON string for simple moves, or a JSON object for PlayStone.
+   */
   def encodeMove(move: Move): Value =
     move match
       case PlayStone(stone) => Obj(("PlayStone", encodeStone(stone)))
@@ -47,36 +104,78 @@ object Wire extends AppWire[Event, View]:
       case Resign => Str("Resign")
       case NoMove => Str("NoMove")
 
+  /**
+   * Encodes a MarkingMove used during the dead stone selection phase.
+   *
+   * @param mm The MarkingMove to encode.
+   * @return A JSON string (Agree/Disagree) or an object (markStone).
+   */
   def encodeMarkingMove(mm: MarkingMove): Value =
     mm match
       case markStone(stone) => Obj(("markStone", encodeStone(stone)))
       case Agree => Str("Agree")
       case Disagree => Str("Disagree")
 
+  /**
+   * Encodes the hidden territory.
+   *
+   * @param opt An Option containing a sequence of coordinates.
+   * @return "None" if empty, or a flat JSON array of coordinates [x1, y1, x2, y2...] if present.
+   */
   def encodeTerritory(opt: Option[Seq[Coordinates]]): Value =
     opt match
       case None => Str("None")
       case Some(coords) => Arr(ArrayBuffer.from(coords.flatMap(c => Seq(Num(c.x), Num(c.y)))))
 
-  // --- Decode helpers ----------------------------------------------------
+// --- Decode helpers ----------------------------------------------------
+
+  /**
+   * Decodes a string into a PlayerColor.
+   *
+   * @param s The string representation ("White" or "Black").
+   * @return The corresponding PlayerColor.
+   * @throws IllegalArgumentException if the color string is invalid.
+   */
   def decodeColor(s: String): PlayerColor =
     s match
       case "White" => White
       case "Black" => Black
       case _ => throw IllegalArgumentException(s"Not a correct color: $s")
 
+  /**
+   * Decodes a string into a GameMode.
+   *
+   * @param s The string representation ("Normal" or "FogOfWar").
+   * @return The corresponding GameMode.
+   * @throws IllegalArgumentException if the mode string is invalid.
+   */
   def decodeGameMode(s: String): GameMode =
     s match
       case "Normal" => Normal
       case "FogOfWar" => FogOfWar
       case _ => throw IllegalArgumentException(s"not a correct gameMode: $s")
 
+  /**
+   * Helper method to convert a flat list of integers into a Seq[Coordinates].
+   *
+   * @param nums The sequence of integers.
+   * @return A sequence of Coordinates objects.
+   * @throws IllegalArgumentException if the sequence has an odd number of integers.
+   */
   private def flatNumsToCoords(nums: Seq[Int]): Seq[Coordinates] =
     nums.toList match
       case a::b::rest => Coordinates(a,b) +: flatNumsToCoords(rest)
       case Nil => Nil
       case _ => throw IllegalArgumentException("Odd number of coordinate integers")
 
+  /**
+   * Decodes a JSON array into a sequence of Stone objects.
+   * Expects the flat format: [x, y, owner, x, y, owner...].
+   *
+   * @param arr The ujson ArrayBuffer.
+   * @return A sequence of Stone objects.
+   * @throws IllegalArgumentException on format errors.
+   */
   def decodeStones(arr: ArrayBuffer[Value]): Seq[Stone] =
     val nums = ArrayBuffer.empty[Int]
     val owners = ArrayBuffer.empty[String]
@@ -89,6 +188,13 @@ object Wire extends AppWire[Event, View]:
     if coords.size != owners.size then throw IllegalArgumentException("Mismatch coords and owners lengths")
     coords.zip(owners).map((c, o) => Stone(c, decodeColor(o)))
 
+  /**
+   * Decodes a JSON value into a Move.
+   *
+   * @param json The JSON value.
+   * @return The decoded Move.
+   * @throws IllegalArgumentException if the move format is unknown.
+   */
   def decodeMove(json: Value): Move =
     if json.strOpt.isDefined then
       json.str match
@@ -106,6 +212,12 @@ object Wire extends AppWire[Event, View]:
         PlayStone(Stone(Coordinates(x,y), owner))
       else throw IllegalArgumentException("Unknown move object")
 
+  /**
+   * Decodes a JSON value into a MarkingMove.
+   *
+   * @param json The JSON value.
+   * @return The decoded MarkingMove.
+   */
   def decodeMarkingMove(json: Value): MarkingMove =
     if json.strOpt.isDefined then
       json.str match
@@ -122,24 +234,46 @@ object Wire extends AppWire[Event, View]:
         markStone(Stone(Coordinates(x,y), owner))
       else throw IllegalArgumentException("Unknown marking move object")
 
+  /**
+   * Decodes the territory JSON.
+   *
+   * @param json The JSON value ("None" or flat array).
+   * @return An Option containing the sequence of coordinates.
+   */
   def decodeTerritory(json: Value): Option[Seq[Coordinates]] =
     if json.strOpt.isDefined && json.str == "None" then None
     else
       Some(flatNumsToCoords(json.arr.map(_.num.toInt).toSeq))
 
+  /**
+   * Decodes a JSON object into a Player.
+   */
   def decodePlayer(obj: ujson.Obj): Player =
     Player(obj("userId").str, obj("capturedStones").num.toInt, decodeColor(obj("color").str))
 
+  /**
+   * Decodes a JSON object into a PlayerSelecting.
+   */
   def decodePlayerSelecting(obj: ujson.Obj): PlayerSelecting =
     PlayerSelecting(obj("userId").str, obj("capturedStones").num.toInt, decodeColor(obj("color").str), obj("hasValidated").bool)
 
+  /**
+   * Decodes a JSON object into a PlayerScore.
+   */
   def decodePlayerScore(obj: ujson.Obj): PlayerScore =
     PlayerScore(obj("userId").str, obj("capturedStones").num.toInt, obj("territory").num.toInt, obj("totalScore").num.toInt, decodeColor(obj("color").str))
 
+  /**
+   * Decodes a JSON object into GameSettings.
+   */
   def decodeGameSettings(obj: ujson.Obj): GameSettings =
     GameSettings(obj("width").num.toInt, obj("height").num.toInt, decodeGameMode(obj("gameMode").str), obj("komi").num)
 
-  // --- Events WireFormat -----------------------------------------------
+  
+  /**
+   * The WireFormat implementation for Events.
+   * Handles encoding and decoding of game events like Playing, FormComplete, markingAliveOrDead, etc.
+   */
   object eventsFormatting extends WireFormat[Event]:
     override def encode(event: Event): ujson.Value =
       event match
@@ -172,14 +306,17 @@ object Wire extends AppWire[Event, View]:
               val mm = decodeMarkingMove(map("markingAliveOrDead"))
               markingAliveOrDead(mm)
             else throw IllegalArgumentException("Unknown event object")
-          case None => // maybe a string event
+          case None =>
             json.strOpt match
               case Some("playAgain") => playAgain
               case Some(other) => throw IllegalArgumentException(s"Unknown string event: $other")
               case None => throw IllegalArgumentException("Unable to decode event")
       }
 
-  // --- Views WireFormat ------------------------------------------------
+  /**
+   * The WireFormat implementation for Views.
+   * Handles encoding and decoding of view states: Playing, CreatingGame, SelectingDeadStones, GameFinished.
+   */
   object viewsFormatting extends WireFormat[View]:
     override def encode(v: View): Value =
       v match
@@ -188,7 +325,9 @@ object Wire extends AppWire[Event, View]:
         case SelectingDeadStones(state) => Obj(("SelectingDeadStonesView", encodeSelectingView(state)))
         case GameFinished(state) => Obj(("GameFinishedView", encodeFinishedView(state)))
 
-    // encode PlayingView
+    /**
+     * Helper to encode the PlayingView state.
+     */
     def encodePlayingView(state: PlayingView): Value =
       val s = state.settings
       Obj(
@@ -208,7 +347,9 @@ object Wire extends AppWire[Event, View]:
         ("Hidden", encodeTerritory(state.hiddenTerritory))
       )
 
-    // encode SelectingStonesView
+    /**
+     * Helper to encode the SelectingStonesView state.
+     */
     def encodeSelectingView(s: SelectingStonesView): Value =
       Obj(
         ("Width", Num(s.settings.width)),
@@ -227,7 +368,9 @@ object Wire extends AppWire[Event, View]:
         ("DeadStones", encodeStones(s.deadStones))
       )
 
-    // encode finishedGameView
+    /**
+     * Helper to encode the finishedGameView state.
+     */
     def encodeFinishedView(f: finishedGameView): Value =
       Obj(
         ("Width", Num(f.settings.width)),

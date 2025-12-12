@@ -76,13 +76,39 @@ val someViews = List(finishedView,
     View.Playing(PlayingView(weirdSettings, player2, player1, Black, Seq(stone1,stone3,stone4), Resign, secondHidden)))
 
 
+/**
+ * Shorthand to create Coordinates.
+ * @param x The X coordinate.
+ * @param y The Y coordinate.
+ * @return A Coordinates object.
+ */
 def C(x: Int, y: Int) = Coordinates(x, y)
 
+/**
+ * Shorthand to create a Stone.
+ * @param x The X coordinate.
+ * @param y The Y coordinate.
+ * @param color The owner's color.
+ * @return A Stone object.
+ */
 def S(x: Int, y: Int, color: PlayerColor) = Stone(C(x, y), color)
 
+/**
+ * Extracts the State from a successful transition Result containing a Render action.
+ * Throws if the result is not a Render action.
+ *
+ * @param res The Try result from a transition.
+ * @return The State object inside the Render action.
+ */
 def nextState(res: Try[Seq[Action[State]]]): State = 
     res.get.collectFirst { case Action.Render(st) => st }.get
 
+/**
+ * Asserts that a transition result contains an Alert action with a specific message fragment.
+ *
+ * @param res The Try result from a transition.
+ * @param fragment The string fragment expected to be in the alert message.
+ */
 def expectAlert(res: Try[Seq[Action[State]]], fragment: String): Unit =
     val alert = res.get.collectFirst { case Action.Alert(msg) => msg }
     assert(alert.isDefined, s"Expected an Alert containing '$fragment', but got none.")
@@ -90,10 +116,22 @@ def expectAlert(res: Try[Seq[Action[State]]], fragment: String): Unit =
 
 
 
-
+/**
+ * The main test suite for the Go application.
+ * Verifies Wire formats, Game Rules (GoRules), and State Machine transitions.
+ */
 class Tests extends WebappSuite[Event, State, View]:
   val sm = Logic()
 
+  /**
+   * Helper method to perform a state transition and automatically extract the resulting State.
+   * Fails the test if the transition returns a Failure or doesn't produce a Render action.
+   *
+   * @param state The current state.
+   * @param user The user triggering the event.
+   * @param event The event to apply.
+   * @return The new State.
+   */
   def transition(state: State, user: UserId, event: Event): State = { 
   sm.transition(state)(user, event) match
     case Success(actions) => 
@@ -101,7 +139,10 @@ class Tests extends WebappSuite[Event, State, View]:
               .getOrElse(fail("Transition succeeded but produced no Render action"))
     case Failure(e) => fail(s"Transition failed with exception: ${e.getMessage}") }
 
-
+    /**
+   * Verifies that all sample Events can be encoded and decoded back to the original object
+   * without data loss.
+   */
     test("Event wire test"):
         for event <- someEvents do
             Event.Playing(event).testEventWire
@@ -109,11 +150,18 @@ class Tests extends WebappSuite[Event, State, View]:
         for other <- otherEvents do
             other.testEventWire
 
+    /**
+   * Verifies that all sample Views can be encoded and decoded back to the original object
+   * without data loss.
+   */
     test("View wire test"):
         for view <- someViews do
             view.testViewWire
     
-
+    /**
+   * Tests the logic for detecting connected chains of stones.
+   * Verifies that connected stones of the same color are identified as a single group.
+   */
     test("GoRules: Chain detection"):
       val board = Seq(S(0,0,Black), S(1,0,Black), S(1,1,Black), S(5,5,White))
       val chain = GoRules.getChainFromStone(S(0,0,Black), board)
@@ -122,12 +170,20 @@ class Tests extends WebappSuite[Event, State, View]:
       assert(chain.contains(S(1,1,Black)))
       assert(!chain.contains(S(5,5,White)))
 
+    /**
+   * Tests the logic for determining liberties and life/death status.
+   * Verifies that a stone with adjacent empty points is alive, and a surrounded stone is dead.
+   */
     test("GoRules: Liberties and Life/Dead check"):
       val board1 = Seq(S(5,5, Black))
       assert(!GoRules.isDead(Set(S(5,5,Black)), board1, defaultSettings), "Stone with open liberties should be alive")
       val board2 = Seq(S(0,0, White), S(0,1, Black), S(1,0, Black))
       assert(GoRules.isDead(Set(S(0,0,White)), board2, defaultSettings), "Corner stone surrounded should be dead")
 
+    /**
+   * Tests that a chain of stones shares liberties.
+   * A chain is only dead if ALL stones in the chain are surrounded.
+   */
     test("GoRules: Chain detection and Liberties"):
       val board = Seq(S(0,0,Black), S(1,0,Black), S(0,1,Black))
       val chain = GoRules.getChainFromStone(S(0,0,Black), board)
@@ -139,7 +195,10 @@ class Tests extends WebappSuite[Event, State, View]:
       val board2 = board ++ whiteWall
       assert(GoRules.isDead(chain, board2, settings), "Chain should be dead now")
 
-    
+    /**
+   * Tests the mechanic of capturing opponent stones.
+   * Verifies that placing a stone that removes the last liberty of an opponent's group captures it.
+   */
     test("GoRules: Capturing stones"):
       val startBoard = Seq(
         S(1,0, Black),
@@ -154,7 +213,10 @@ class Tests extends WebappSuite[Event, State, View]:
       assert(!newBoard.contains(S(1,1,White)), "White stone should be removed")
       assert(newBoard.contains(moveStone), "New stone should be present")
 
-    
+    /**
+   * Tests the suicide rule.
+   * A player cannot place a stone that would immediately have no liberties, unless it captures opponent stones.
+   */
     test("GoRules: Suicide Rule"):
       val board = Seq(
         S(1,0, Black),
@@ -166,6 +228,10 @@ class Tests extends WebappSuite[Event, State, View]:
       
       assert(result.isEmpty, "Suicide move should return None")
 
+    /**
+   * Tests the exception to the suicide rule.
+   * If a "suicide" move captures opponent stones, it clears space and gains liberties, making it valid.
+   */
     test("GoRules: Valid Suicide (when Suiciding gives liberty)"):
       val board = Seq(
       S(0, 1, White), 
@@ -184,6 +250,10 @@ class Tests extends WebappSuite[Event, State, View]:
       assert(!newBoard.contains(S(0, 1, White)), "White stone at (0,1) should be gone")
       assert(!newBoard.contains(S(1, 0, White)), "White stone at (1,0) should be gone")
 
+    /**
+   * Tests the "Ko" rule.
+   * Verifies that a player cannot make a move that repeats the board position from the previous turn.
+   */
     test("The Ko Rule : placing where a stone got immediately captured should be forbidden"):
       val u1 = "Viktor Kuncak"
       val u2 = "Parallelism enjoyer"
@@ -210,6 +280,10 @@ class Tests extends WebappSuite[Event, State, View]:
         assert(alert.get.contains("Ko"), s"Expected Alert containing \"Ko\", got '${alert.get}'")
       case Failure(_) => fail("Transition failed unexpectedly")
 
+    /**
+   * Tests simple territory scoring.
+   * Empty intersections surrounded by one color count as territory points for that color.
+   */
     test("GoRules: Scoring in simple case"):
       val settings = GameSettings(3,3,Normal,0.0)
       val board = Seq(S(1,0,Black), S(0,1,Black), S(1,1,Black), S(2,1, White))
@@ -221,6 +295,10 @@ class Tests extends WebappSuite[Event, State, View]:
       assert(whiteScore == 0.0, s"White should have 0 points (no territory), got $whiteScore")
       assert(blackScore == 1.0, s"Black should have 1 point (territory at 0,0), got $blackScore")
 
+    /**
+   * Tests a more complex 9x9 game scoring scenario.
+   * Includes territory, captured stones, and Komi (compensation points for White).
+   */
     test("GoRules: 9x9 Go game score testing"):
       val blackWall   = (0 to 8).map(y => S(2, y, Black))
       val blackExtras = Seq(S(1, 4, Black), S(1, 5, Black), S(4, 2, Black), S(4, 6, Black))
@@ -243,7 +321,10 @@ class Tests extends WebappSuite[Event, State, View]:
       assert(scores(White) == expectedWhite, "White score mismatch")
 
 
-    
+    /**
+   * Tests the basic State Machine flow for turn-taking.
+   * Verifies that after Black plays, the turn switches to White, and boards are updated.
+   */
     test("StateMachine: Basic Turn Taking"):
       val u1 = "Michael Jackson"
       val u2 = "Shakespear"
@@ -268,7 +349,12 @@ class Tests extends WebappSuite[Event, State, View]:
       val res2 = sm.transition(state)(u2, Event.Playing(move2))
       state = res2.get.head.asInstanceOf[Action.Render[State]].st
       assert(state.board.contains(S(3,3,White)))
-      
+    
+    /**
+   * Tests State Machine validation logic for illegal moves.
+   * 1. Attempting to play out of turn.
+   * 2. Attempting to place a stone on top of an existing stone.
+   */
     test("StateMachine: Rule Enforcement (Wrong Turn, Occupied)"):
       val u1 = "Clément Pit-Claudel"
       val u2 = "Martin Odersky"
@@ -295,7 +381,10 @@ class Tests extends WebappSuite[Event, State, View]:
         case Action.Alert(msg) => assert(msg.contains("already a stone"))
         case _ => fail("Expected an alert, got another state")
 
-    
+    /**
+   * Tests input validation during Game Creation.
+   * Checks that invalid settings (non-integer Komi when it shouldn't be, negative dimensions, etc.) trigger Alerts.
+   */
     test("Setup: Validations on Game Creation"):
       val u1 = "Guillaume Tell"
       val u2 =  "Henri Dunant"
@@ -318,7 +407,9 @@ class Tests extends WebappSuite[Event, State, View]:
       assert(st.phase.isInstanceOf[GamePhase.Playing])
       assert(st.board.isEmpty)
 
-
+    /**
+   * Tests that placing a stone outside the board boundaries triggers an Alert.
+   */
     test("Out of bound stone should trigger an Alert"):
       val u1 = "A Random Player, Maybe Roger Federer"
       val u2 = ""
@@ -329,7 +420,10 @@ class Tests extends WebappSuite[Event, State, View]:
       val outOfBounds = PlayStone(Stone(Coordinates(99, 99), Black))
       expectAlert(sm.transition(st)(u1, Event.Playing(outOfBounds)), "out of bounds")
 
-
+    /**
+   * Tests the full phase transition flow:
+   * Playing -> Double Pass (Game End trigger) -> Marking Phase (Select Dead Stones) -> Both Agree -> Endgame (Scoring).
+   */
     test("Transitions: Play -> Double Pass -> Marking -> Agree -> End"):
       val u1 = "Tobey Maguire"
       val u2 = "SpiderMan"
@@ -364,6 +458,10 @@ class Tests extends WebappSuite[Event, State, View]:
         case GamePhase.Endgame(winner, _) => assert(winner == White)
         case _ => fail("Endgame incorrect")
 
+    /**
+   * Tests the disagreement logic in the Marking phase.
+   * If players disagree on which stones are dead, they return to the Playing phase to resolve the dispute.
+   */
     test("Transitions: Marking -> Disagree -> Resume Playing"):
       val u1 = "Ada Lovelace"
       val u2 = "Alan Turing"
@@ -380,6 +478,10 @@ class Tests extends WebappSuite[Event, State, View]:
         case GamePhase.Playing(_, _, turn) => assert(turn == Black, "Turn should revert to state before marking")
         case _ => fail("Not a Playing Phase")
 
+    /**
+   * Tests the Play Again functionality.
+   * Verifies that after a game ends (e.g., via Resign), a player can trigger a reset to the setup phase.
+   */
     test("Endgame: Play Again"):
       val u1 = "Steve Jobs"
       val u2 = "Tim Cook"
@@ -393,6 +495,11 @@ class Tests extends WebappSuite[Event, State, View]:
       assert(state.phase == GamePhase.BeforeGameForm)
       assert(state.board.isEmpty)
 
+    /**
+   * Tests the Fog of War mechanic.
+   * Verifies that players can only see their own stones and stones adjacent to them.
+   * Hidden stones should not appear in the View sent to the player.
+   */
     test("Fog Of War Logic"):
       val u1 = "Napoléon Bonaparte"
       val u2 = "Sun Tzu"
@@ -418,6 +525,10 @@ class Tests extends WebappSuite[Event, State, View]:
           assert(!pv.stones.contains(stoneB), "White should NOT see Black stone far away")
         case _ => fail("Wrong View")
 
+    /**
+   * Tests that the opponent's last move is masked as "NoMove" in Fog of War
+   * if the move occurred in an area not visible to the current player.
+   */
     test("Fog of War: Last Move Privacy"):
       val u1 = "Ninja"
       val u2 = "Samurai"
@@ -437,6 +548,11 @@ class Tests extends WebappSuite[Event, State, View]:
           assert(!pv.stones.contains(S(0,0,Black)), "Stone itself should not be in the list")
         case _ => fail("Wrong view type")
     
+    /**
+   * Tests the stone marking toggle logic.
+   * Verifies that clicking a stone in the marking phase adds it to the "dead" list,
+   * and clicking it again removes it (toggles status).
+   */
     test("Marking Phase: Toggle Logic"):
       val u1 = "Marker"
       val u2 = "Checker"

@@ -29,6 +29,13 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
 
     override val wire: AppWire[Event, View] = Wire
 
+    /**
+     * The main render loop. Dispatches the rendering to specific methods 
+     * based on the current View state of the application.
+     * * @param userId The ID of the current client.
+     * @param view The current View state received from the server.
+     * @return The HTML fragment to display.
+     */
     override protected def render(userId: UserId, view: View): Frag =  
         div(
             style := "position: absolute; top: 20vh; left: 0; width: 100vw; height: 80vh; margin: 0; padding: 0;",
@@ -39,7 +46,12 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                 case View.GameFinished(state) => renderGameFinished(state)
         )
  
-
+    /**
+     * Renders the main gameplay screen.
+     * Includes the board, player cards, and action buttons (Pass/Resign).
+     *
+     * @param state The current PlayingView state.
+     */
     def renderPlaying(state: PlayingView) =
         baseLayout(
             makeBoard(
@@ -72,6 +84,12 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
             )
         )
 
+    /**
+     * Renders the dead stone selection screen.
+     * Used after both players pass to determine the final score.
+     *
+     * @param state The SelectingStonesView state.
+     */
     def renderSelecting(state: SelectingStonesView) =
         baseLayout(
             makeBoard(
@@ -102,6 +120,11 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
             )
         )
 
+    /**
+     * Renders the final game screen showing the winner and final board state.
+     *
+     * @param state The finishedGameView state.
+     */
     def renderGameFinished(state: finishedGameView) =
         val winner = state.winner match
             case PlayerColor.Black => "Black"
@@ -151,6 +174,11 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
             )
         )
 
+    /**
+     * Renders the game creation form or a waiting message.
+     *
+     * @param isGameCreator True if the current user is the one creating the game settings.
+     */
     def renderCreatingGame(isGameCreator: Boolean) =
         if !isGameCreator then 
             centerContent:
@@ -241,6 +269,14 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                         })
                 )
 
+    /**
+     * Returns a curried function that generates the UI stack (intersection, stone, last move)
+     * for a given coordinate (x, y) during the Playing phase.
+     * Handles Fog of War visibility.
+     *
+     * @param state The current PlayingView.
+     * @return A function (x, y) => Frag.
+     */
     def playingViewStack(state: PlayingView): (x: Int, y: Int) => Frag =
         // currying to compute the map only once
         val width = state.settings.width
@@ -266,6 +302,13 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                     ),
                 )
 
+    /**
+     * Returns a curried function that generates the UI stack for the stone selection phase.
+     * Displays alive and dead stones visually.
+     *
+     * @param state The SelectingStonesView.
+     * @return A function (x, y) => Frag.
+     */
     def selectingViewStack(state: SelectingStonesView): (x: Int, y: Int) => Frag =
         // currying to compute the map only once
         val width = state.settings.width
@@ -278,6 +321,12 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                 selectingDrawStone(aliveStone, deadStones, x, y),
             )
 
+    /**
+     * Returns a curried function that generates the UI stack for the finished game phase.
+     *
+     * @param state The finishedGameView.
+     * @return A function (x, y) => Frag.
+     */
     def gameFinishedStack(state: finishedGameView): (x: Int, y: Int) => Frag =
         // currying to compute the map only once
         val width = state.settings.width
@@ -289,12 +338,26 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                 drawStone(stones, x, y),
             )
 
+    /**
+     * Creates the click handler for the playing phase.
+     * Sends a PlayStone event if it is the user's turn.
+     *
+     * @param state The current PlayingView.
+     * @return A function (x, y) => Unit.
+     */
     def playingViewOnClick(state: PlayingView): (x: Int, y: Int) => Unit = 
         (x, y) => 
             dom.console.log(s"Clicked at ($x, $y),  in playing state")
             if state.viewingPlayer.color == state.playerThatMustPlay then
                 sendEvent(Event.Playing(Move.PlayStone(Stone(Coordinates(x, y), state.playerThatMustPlay))))
 
+    /**
+     * Creates the click handler for the selection phase.
+     * Sends a markStone event to toggle dead/alive status.
+     *
+     * @param state The current SelectingStonesView.
+     * @return A function (x, y) => Unit.
+     */
     def selectingViewOnClick(state: SelectingStonesView): (x: Int, y: Int) => Unit = 
         val allStones = state.deadStones ++ state.aliveStone
         val coordToColor: Map[Coordinates, PlayerColor] = allStones.map(s => (s.coordinates, s.owner)).toMap
@@ -308,6 +371,9 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                     Stone(coord, coordToColor.getOrElse(coord, PlayerColor.Black))
                 )))
 
+    /**
+     * Creates a dummy click handler for the finished phase (no interaction allowed on board).
+     */
     def gameFinishedViewOnClick: (x: Int, y: Int) => Unit = 
         (x, y) =>
             dom.console.log(s"Clicked at ($x, $y), in game finished, so no event lol")
@@ -345,6 +411,10 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
             )
         )
 
+    /**
+     * Renders the grid intersection image based on position (corner, edge, or center).
+     * Rotates images as necessary.
+     */
     def drawIntersection(x: Int, y: Int, width: Int, height: Int): Frag = 
         val isTop: Boolean = y == 0
         val isBot: Boolean = y == height-1
@@ -368,6 +438,9 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                 style := s"transform: rotate(${angle}deg);",
             )
 
+    /**
+     * Renders a stone image if a stone exists at the coordinates.
+     */
     def drawStone(stones: Map[Coordinates, PlayerColor], x: Int, y: Int): Frag =
         stones.get(Coordinates(x, y)) match
             case Some(color) => 
@@ -381,6 +454,10 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                 )
             case None => div()
 
+    /**
+     * Renders stones for the selection phase.
+     * Stones marked as "dead" are rendered with reduced opacity.
+     */
     def selectingDrawStone(aliveStones: Map[Coordinates, PlayerColor], deadStones: Map[Coordinates, PlayerColor],
         x: Int, y: Int): Frag =
         val (color, opacity, hasSome): (PlayerColor, String, Boolean) = 
@@ -402,6 +479,9 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
                 style := s"opacity: ${opacity};"
             )
 
+    /**
+     * Draws a marker highlighting the last played move.
+     */
     def drawLastMove(stones: Move, x: Int, y: Int): Frag =
         stones match
             case Move.PlayStone(stone) =>
@@ -417,6 +497,10 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
             case _ => div()
 
 
+    /**
+     * Renders a player's information card during the Playing phase.
+     * Highlights the card if it is currently this player's turn.
+     */
     def makeCardPlaying(player: Player, playerThatMustPlay: PlayerColor, isTopCard: Boolean): Frag = 
         val (color, textColor): (String, String) = player.color match
             case PlayerColor.Black => ("black", "white")
@@ -444,6 +528,10 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
             )
         )
 
+    /**
+     * Renders a player's information card during the Selection phase.
+     * Displays validation status (Validated/Pending).
+     */
     def makeCardSelecting(player: PlayerSelecting): Frag = 
         val (color, textColor): (String, String) = player.color match
             case PlayerColor.Black => ("black", "white")
@@ -471,6 +559,10 @@ class UIInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.E
             )
         )
 
+    /**
+     * Renders a player's information card for the final results.
+     * Displays territory and total score.
+     */
     def makeCardFinished(player: PlayerScore): Frag = 
         val (color, textColor): (String, String) = player.color match
             case PlayerColor.Black => ("black", "white")
