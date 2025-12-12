@@ -316,7 +316,6 @@ class Tests extends WebappSuite[Event, State, View]:
       
       // White: 15 (Territory) + 10 (Captures) + 6.5 (Komi) = 31.5
       val expectedWhite = 15.0 + 10.0 + 6.5
-      println(scores)
       assert(scores(Black) == expectedBlack, "Black score mismatch")
       assert(scores(White) == expectedWhite, "White score mismatch")
 
